@@ -1,4 +1,13 @@
 
+"""Training and matching objectives for D3-REC.
+
+Paper mapping: Method / "Training Objective".
+``loss_attr_density``, ``loss_adm``, ``loss_sd_kl``, and
+``loss_count_consistency`` implement the DDG, ADM, SDPR, and global
+count-consistency terms, respectively. ``weight_dict`` implements the
+localization label, point, and contrastive coefficients reported in the paper.
+"""
+
 import numpy as np
 
 import torch

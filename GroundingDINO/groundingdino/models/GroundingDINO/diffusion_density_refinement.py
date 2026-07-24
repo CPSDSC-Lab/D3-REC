@@ -3,6 +3,11 @@ Diffusion Prior Density Refinement (SDPR) module.
 
 Refines density estimation using precomputed Stable Diffusion cross-attention maps
 as auxiliary supervision signals.
+
+Paper mapping: Method / "SD Prior Density Refinement (SDPR)".
+The prior encoder, gated residual refinement, and training-only attention input
+implement the SDPR refinement equations; the associated KL term is implemented
+in ``utils/criterion.py``.
 """
 
 import torch

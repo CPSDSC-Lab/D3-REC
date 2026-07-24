@@ -1,3 +1,11 @@
+"""Density-guidance modules used by D3-REC.
+
+Paper mapping: Method / "Decoupled Density Guidance (DDG)".
+The class-density path supplies spatial localization guidance, whereas the
+attribute-density path uses ADM token weights to activate discriminative
+attribute regions. Their distinct decoder injections follow the DDG equations.
+"""
+
 import copy
 from typing import List
 import json

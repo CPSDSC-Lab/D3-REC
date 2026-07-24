@@ -1,6 +1,11 @@
 
 """
 Counter modules.
+
+Paper mapping: Method / "Decoupled Density Guidance (DDG)" and
+"SD Prior Density Refinement (SDPR)". The shared density representation,
+task-specific class/attribute heads, and optional SDPR refinement correspond to
+the density-estimation paths described in those sections.
 """
 from torch import nn
 import torch

@@ -1,0 +1,430 @@
+\documentclass[letterpaper]{article}
+\PassOptionsToPackage{table}{xcolor}
+\usepackage[submission]{aaai2027}
+\usepackage[hyphens]{url}
+\usepackage{graphicx}
+\urlstyle{rm}
+\def\UrlFont{\rm}
+\usepackage{natbib}
+\usepackage{caption}
+\frenchspacing
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+
+\pdfinfo{
+/TemplateVersion (2027.1)
+}
+
+\setcounter{secnumdepth}{2}
+\definecolor{oursbg}{RGB}{240,244,250}
+
+\title{D3-REC: Decoupled Dual-Density Guidance for Attribute-Aware Referring Expression Counting}
+\author{Anonymous Submission}
+\affiliations{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Referring Expression Counting (REC) counts objects described by a natural-language query. Existing contextual attribute density methods use a unified density representation for both localization and attribute filtering, conflating where candidate objects are with which candidates satisfy the query. We address this conflict with Decoupled Density Guidance (DDG), the core of D3-REC. DDG separates a class-density path for object-center localization from an attribute-density path for attribute-sensitive activation. Two supporting mechanisms strengthen the specialized paths: an Attribute Decomposition Module provides structured language conditioning, while SD Prior Density Refinement supplies training-only cross-modal attention priors from a pretrained Stable Diffusion UNet. We further construct the attribute-discriminative ATTR subset from REC-8K and introduce metrics for count-gap accuracy and pairwise ordering. Experiments show improved counting and localization on REC-8K together with stronger attribute-sensitive discrimination.
+\end{abstract}
+
+\section{Introduction}
+Referring Expression Counting (REC) extends open-world counting from category-level prompts to compositional language queries, e.g., ``\emph{red cars in the image}''. Compared with class-specific counting, REC requires the model to jointly reason about object category, attributes, and context under clutter, scale variation, and occlusion. This compositional requirement makes REC both practically important and technically challenging.
+
+REC provides a natural interface between users and counting systems: targets are described in language rather than by exemplar boxes. This capability supports surveillance, transportation analytics, and assistive visual querying, where target definitions are often dynamic and attribute-dependent. Models must therefore capture subtle attribute differences that can change the final count.
+
+Recent REC methods combine grounded detection with class-agnostic counting backbones \cite{wang2025cadrec,liu2024groundingdino,ranjan2021ltce}. CAD-GD \cite{wang2025cadrec}, for example, establishes density as an effective intermediate representation for counting and localization. Its unified density, however, must encode both category-level objectness and attribute-specific evidence. These objectives are spatially different: object centers support localization, whereas color, pose, age, and other attributes may occupy different object regions.
+
+A density path optimized simultaneously for \emph{where} and \emph{which} therefore receives competing guidance, particularly for expressions sharing a category but differing in attributes. Separating these functions leaves two supporting challenges: identifying discriminative attribute tokens and learning stable class-level spatial structure.
+
+We propose \textbf{D3-REC}, centered on \textbf{Decoupled Density Guidance (DDG)}. Its class-density path supplies object-center cues for localization, while its attribute-density path supplies cues for semantic filtering. ADM conditions the latter by emphasizing attribute-bearing tokens; training-only SDPR regularizes the former with diffusion-based spatial attention. DDG thus provides the architectural principle, with ADM and SDPR supporting its specialized paths.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\columnwidth]{figures/counting_paradigms.png}
+	\caption{Comparison of target specifications across counting paradigms. Few-shot counting uses visual exemplars, reference-free counting uses no prompt, text-guided counting uses category text, and REC uses compositional expressions with category, attribute, and contextual constraints.}
+	\label{fig:counting_paradigms}
+\end{figure}
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth]{figures/D3-REC.drawio.png}
+	\caption{Overall architecture of D3-REC. ADM assigns tokens to semantic roles, DDG separates class- and attribute-density guidance, and training-only SDPR refines class density with diffusion priors. The count is the integral of $D^{\text{cls}}$; the decoder predicts object locations.}
+	\label{fig:d3rec_overall}
+\end{figure*}
+
+Our contributions are threefold:
+\begin{itemize}
+    \item We identify the semantic conflict caused by using a unified density representation for both object localization and attribute discrimination, and propose DDG with specialized class- and attribute-density paths.
+    \item We equip the decoupled paths with structured language conditioning and training-only diffusion-prior regularization, improving their attribute and spatial guidance without requiring a diffusion model at inference.
+    \item We construct the ATTR subset and introduce metrics for count-gap accuracy and pairwise discrimination; experiments on REC-8K and FSC-147 validate the resulting D3-REC framework.
+\end{itemize}
+
+
+
+\section{Related Work}
+
+\subsection{Open-World and Language-Guided Counting}
+Class-specific counting uses fixed categories \cite{ren2015faster,onoro2016perspectivefree,lempitsky2010count,zhang2016single}, whereas class-agnostic methods transfer through visual exemplars \cite{lu2019classagnostic,ranjan2021ltce,yang2021cfocnet,liu2022countR,shi2022represent,dukic2023loca,wang2024cacvit,pelhan2024dave} or reference-free prediction \cite{ranjan2022reprpnc,hobley2022rcc}. Language-guided methods offer flexible targets \cite{xu2023zsc,jiang2023clipcount,kang2024vlcounter,amini2023countx,amini2024countgd}; REC additionally imposes compositional and localization constraints (Figure~\ref{fig:counting_paradigms}).
+
+\subsection{Referring Expression Counting}
+GroundingREC connected grounded language understanding with counting \cite{dai2024rec}; CAD-GD introduced contextual attribute density \cite{wang2025cadrec}; and DCount used task-specific decoders \cite{li2025dcount}. We instead decouple density guidance itself, specializing class density for localization and attribute density for discrimination.
+
+\subsection{Density Priors and Compositional Language}
+Density maps continuously represent object distributions \cite{lempitsky2010count,zhang2016single} but lack attribute awareness. Inspired by compositional referring-expression models \cite{hu2017cmn,yu2018mattnet,cirik2018groundnet}, we learn soft token roles to condition DDG. Diffusion attention provides strong cross-modal spatial features \cite{rombach2022high,baranchuk2022label,patashnik2023localizing,tumanyan2022splicing}, which we use only as a training prior.
+
+\begin{figure*}[tb]
+	\centering
+	\setlength{\tabcolsep}{1pt}
+	\newcommand{\eqpanel}[1]{\includegraphics[width=0.158\textwidth]{#1}}
+	\begin{tabular}{cccccc}
+		\multicolumn{4}{c}{\small (a) Color} & \multicolumn{2}{c}{\small (b) Gender} \\[2pt]
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/color/7801-carpk-20161225_TPZ_00118_white_car.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/color/7801-carpk-20161225_TPZ_00118_black_car.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/color/7801-carpk-20161225_TPZ_00118_red_car.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/color/7801-carpk-20161225_TPZ_00118_green_car.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/gender/5900-mall-seq_000665_male_person.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/gender/5900-mall-seq_000665_female_person.png} \\
+		\multicolumn{2}{c}{\small (c) Age} & \multicolumn{2}{c}{\small (d) Orientation} & \multicolumn{2}{c}{\small (e) Action} \\[2pt]
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/age/6852-mall-seq_000607_adult.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/age/6852-mall-seq_000607_kid.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/orientation/5158-detrac-MVI_40243-img00853_car_driving_to_the_left.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/orientation/5158-detrac-MVI_40243-img00853_car_driving_to_the_right.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/action/2819-cs-23cba67501972bd3d71cbeada4fcd9f9_person_sitting.png} &
+		\eqpanel{figures/generated/fig2_rec8k_success_panels/action/2819-cs-23cba67501972bd3d71cbeada4fcd9f9_person_standing.png}
+	\end{tabular}
+	\caption{Attribute-sensitive REC-8K results on ATTR for (a) color, (b) gender, (c) age, (d) orientation, and (e) action. \textcolor{red}{$\bigstar$}/\textcolor{green!60!black}{$\bullet$} mark predicted/ground-truth centers; overlays show density maps and labels report counts.}
+	\label{fig:rec8k_goodcases_attr}
+\end{figure*}
+
+\begin{table*}[t]
+	\centering
+	\small
+	\setlength{\tabcolsep}{1mm}
+	\begin{tabular}{lllccccc|ccccc}
+		\toprule
+		Method & Source & Backbone & \multicolumn{5}{c|}{Val set} & \multicolumn{5}{c}{Test set} \\
+		\cmidrule(lr){4-8} \cmidrule(lr){9-13}
+		&  &  & MAE$\downarrow$ & RMSE$\downarrow$ & Prec$\uparrow$ & Rec$\uparrow$ & F1$\uparrow$ & MAE$\downarrow$ & RMSE$\downarrow$ & Prec$\uparrow$ & Rec$\uparrow$ & F1$\uparrow$ \\
+		\midrule
+		ZSC & CVPR'23 & Res-50 & 14.84 & 31.30 & -- & -- & -- & 14.93 & 29.72 & -- & -- & -- \\
+		ZSC & CVPR'23 & Swin-T & 12.96 & 26.74 & -- & -- & -- & 13.00 & 29.07 & -- & -- & -- \\
+		CounTX & BMVC'23 & ViT-B & 11.88 & 27.04 & -- & -- & -- & 11.84 & 25.62 & -- & -- & -- \\
+		GroundingDINO & ECCV'24 & Swin-T & 9.03 & 21.98 & 0.56 & 0.76 & 0.65 & 8.88 & 21.95 & 0.59 & 0.76 & 0.66 \\
+		GroundingREC & CVPR'24 & Swin-T & 6.80 & 18.13 & 0.65 & 0.71 & 0.68 & 6.50 & 19.79 & 0.67 & 0.72 & 0.69 \\
+		DCount & MM'25 & Swin-T & 5.24 & 15.47 & 0.71 & 0.73 & 0.72 & 5.45 & 18.61 & 0.75 & 0.74 & 0.74 \\
+		CAD-GD & CVPR'25 & Swin-T & 5.43 & 15.01 & 0.68 & 0.72 & 0.70 & 5.29 & 17.08 & 0.71 & 0.73 & 0.72 \\
+		CAD-GD$^\dagger$ & CVPR'25 & Swin-T & \underline{4.58} & \textbf{13.24} & 0.68 & 0.71 & 0.70 & \underline{4.59} & \textbf{14.68} & 0.72 & 0.70 & 0.71 \\
+		\midrule
+		\rowcolor{oursbg}
+		D3-REC & Ours & Swin-T & 5.17 & 14.84 & \underline{0.73} & \underline{0.74} & \textbf{0.74} & 4.63 & 16.60 & \underline{0.76} & \underline{0.74} & \textbf{0.75} \\
+		\rowcolor{oursbg}
+		D3-REC$^\dagger$ & Ours & Swin-T & \textbf{4.39} & \underline{14.31} & \textbf{0.77} & 0.69 & \underline{0.73} & \textbf{4.43} & \underline{16.29} & \textbf{0.78} & 0.71 & \underline{0.74} \\
+		\bottomrule
+	\end{tabular}
+	\caption{Main comparison on REC-8K. The best result is in bold and the second best result is underlined. Lower is better for MAE/RMSE, and higher is better for precision, recall, and F1. Results with $^\dagger$ use the predicted density count to determine the number of queries selected for localization.}
+	\label{tab:main_results}
+\end{table*}
+
+\begin{figure*}[tb]
+	\centering
+	\includegraphics[width=\textwidth]{figures/fsc_goodcase_grid_4x6.png}
+	\caption{Qualitative results across count scales on FSC-147. The examples span ground-truth counts from 18 to 512, showing accurate predictions from tens to hundreds of instances. Top: predicted (\textcolor{red}{$\bigstar$}) and ground-truth (\textcolor{green!60!black}{$\bullet$}) centers; bottom: density maps.}
+	\label{fig:fsc147_count_scales}
+\end{figure*}
+
+\section{Method}
+
+\subsection{Overview and Problem Formulation}
+Given an image $I \in \mathbb{R}^{H \times W \times 3}$ and expression $T$, REC predicts the matching count $\hat{N}$ and locations. D3-REC (Figure~\ref{fig:d3rec_overall}) centers on DDG: class density guides localization, attribute density guides discrimination, ADM conditions the attribute path, and training-only SDPR regularizes the class path.
+
+We adopt GroundingDINO \cite{liu2024groundingdino}, a grounded extension of DETR-style detection transformers \cite{carion2020detr}, as our backbone. Given an image $I$, the Swin Transformer extracts multi-scale visual features $\{F_l\}_{l=1}^{L}$. The text encoder (BERT) processes the referring expression $T$ into token embeddings $E \in \mathbb{R}^{M \times D}$. These features are then fused through a 6-layer bidirectional cross-attention Transformer encoder, producing memory features for subsequent decoding.
+
+\subsection{Core Framework: Decoupled Density Guidance (DDG)}
+The original CAD framework uses a single density map from the \texttt{[CLS]} token to simultaneously guide localization and attribute filtering. We argue this conflates two distinct functions: localizing object centers (WHERE) and identifying attribute feature regions (WHICH).
+
+\paragraph{Dual-Path Similarity Computation}
+DDG constructs complementary similarity maps. SCGM uses the \texttt{[CLS]} token and visual features to produce class similarity $S^{\text{cls}}$ around object centers. AttrSCGM instead aggregates tokens with ADM weights $w^{\text{attr}}$ to produce attribute-sensitive similarity $S^{\text{attr}}$.
+
+\paragraph{Dual-Head Density Regressor}
+To support the decoupled density guidance, we adopt a shared density regression backbone with two task-specific output heads:
+\begin{align}
+    D^{\text{cls}} &= \text{ReLU}(\text{Conv}_{1\times 1}^{\text{cls}}(F^{\text{shared}})) \\
+    D^{\text{attr}} &= \text{ReLU}(\text{Conv}_{1\times 1}^{\text{attr}}(F^{\text{shared}}))
+\end{align}
+where $F^{\text{shared}}$ is the final upsampled shared feature from the density regression backbone, and $D^{\text{cls}}, D^{\text{attr}} \in \mathbb{R}^{H' \times W'}$ are the class and attribute density maps, respectively.
+
+Dual Density-Aware Enhancement. The two density paths serve complementary roles in feature enhancement. The class-density hidden features drive spatial attention (WHERE), while the second-stage channel gate is computed from pooled spatially enhanced features together with attribute-density hidden features to emphasize attribute-relevant channels (WHICH). For each feature level $l$, we use:
+\begin{align}
+    A_l^{\text{spatial}} &= \sigma\!\left(\text{Conv}\!\left([\text{MaxPool}(H_l^{\text{cls}}),\,\text{AvgPool}(H_l^{\text{cls}})]\right)\right), \\
+    F_l^{\text{spatial}} &= F_l \odot A_l^{\text{spatial}}, \\
+    g_l^{\text{ch}} &= \sigma\!\Big(\text{MLP}(\text{GMP}([F_l^{\text{spatial}},H_l^{\text{attr}}])) \notag\\
+    &\qquad\quad + \text{MLP}(\text{GAP}([F_l^{\text{spatial}},H_l^{\text{attr}}]))\Big), \\
+    F_l^{\text{channel}} &= F_l^{\text{spatial}} \odot g_l^{\text{ch}},
+\end{align}
+where $H_l^{\text{cls}}$ and $H_l^{\text{attr}}$ denote class-/attribute-density hidden features at level $l$, $[\cdot,\cdot]$ denotes channel-wise concatenation, and $\text{GMP}/\text{GAP}$ are global max/average pooling.
+
+\paragraph{Why Decoupling Helps.}
+The two paths are separated by function rather than by target category. Class density must retain compact, count-calibrated responses at object centers, whereas attribute density may activate on noncentral evidence such as clothing color or body pose. Forcing both requirements into one map can suppress valid candidates before attribute reasoning or spread localization mass toward discriminative parts. DDG instead uses the class path to preserve spatial support and the attribute path to modulate which support is relevant. Their interaction occurs through feature enhancement, so attribute evidence influences prediction without replacing the center-oriented density representation.
+
+\subsection{Structured Language Conditioning for DDG}
+ADM supports the attribute path by decomposing queries such as ``\emph{red cars in the image}'' into category (\emph{cars}), attribute (\emph{red}), and context (\emph{in the image}) roles.
+
+\paragraph{Token Classifier.}
+ADM applies a lightweight MLP to each token embedding, producing a 3-way soft probability distribution over category, attribute, and context roles:
+\begin{equation}
+    p_i = \text{Softmax}(\text{MLP}(e_i)) \in \mathbb{R}^3, \quad i = 1, \dots, M.
+\end{equation}
+From these probabilities, we extract category weights $w^{\text{cat}}_i = p_i[0]$ and attribute weights $w^{\text{attr}}_i = p_i[1]$.
+
+\paragraph{Category Aggregation.}
+The category representation is obtained by weighted average pooling:
+\begin{equation}
+    c = \frac{\sum_{i=1}^{M} w^{\text{cat}}_i \cdot e_i}{\sum_{i=1}^{M} w^{\text{cat}}_i} \in \mathbb{R}^{D}.
+\end{equation}
+This produces a compact vector capturing the object-category semantics.
+
+\paragraph{Attribute Weighting.}
+For the attribute path, we apply token-wise weighting to emphasize attribute-bearing cues:
+\begin{equation}
+    E^{\text{attr}} = \text{Diag}(w^{\text{attr}})\,E \in \mathbb{R}^{M \times D},
+\end{equation}
+where $w^{\text{attr}}=[w^{\text{attr}}_1,\dots,w^{\text{attr}}_M]^\top$. The resulting embeddings condition AttrSCGM so that attribute-relevant tokens contribute more strongly to the attribute similarity map.
+
+The token classifier uses an auxiliary cross-entropy loss $\mathcal{L}_{\text{adm}}$. Pseudo-labels are derived from REC-8K metadata by aligning tokenized queries with annotated class and attribute phrases. ADM therefore conditions DDG rather than forming a separate prediction branch.
+
+\paragraph{Soft Rather Than Hard Token Roles.}
+ADM retains role probabilities instead of committing each token to a single label. This is useful for multiword categories and attributes whose meaning depends on context: uncertain tokens can contribute proportionally, while clearly discriminative tokens receive larger attribute weights. The resulting representation remains differentiable and lets the counting objective refine how linguistic evidence is routed to DDG.
+
+\begin{table*}[t]
+	\centering
+	\small
+	\begin{tabular}{lccccccc}
+		\toprule
+		Method & Source & \# Samples & Prompt & \multicolumn{2}{c}{Validation Set} & \multicolumn{2}{c}{Test Set} \\
+		\cmidrule(lr){5-6} \cmidrule(lr){7-8}
+		&  &  &  & MAE$\downarrow$ & RMSE$\downarrow$ & MAE$\downarrow$ & RMSE$\downarrow$ \\
+		\midrule
+		\multicolumn{8}{l}{\textbf{\textit{Few-shot}}} \\
+		FamNet \cite{ranjan2021ltce} & CVPR'21 & 3 & Visual & 24.32 & 70.94 & 22.56 & 101.54 \\
+		CFOCNet \cite{yang2021cfocnet} & WACV'21 & 3 & Visual & 21.19 & 61.41 & 22.10 & 112.71 \\
+		CounTR \cite{liu2022countR} & BMVC'22 & 3 & Visual & 13.13 & 49.83 & 11.95 & 91.23 \\
+		LOCA \cite{dukic2023loca} & ICCV'23 & 3 & Visual & 10.24 & 32.56 & 10.97 & 56.97 \\
+		CACViT \cite{wang2024cacvit} & AAAI'24 & 3 & Visual & 10.63 & 37.95 & 9.13 & 48.96 \\
+		DAVE \cite{pelhan2024dave} & CVPR'24 & 3 & Visual & \underline{8.91} & \underline{28.08} & \underline{8.66} & \underline{32.36} \\
+		CountGD \cite{amini2024countgd} & NeurIPS'24 & 3 & Visual & \textbf{7.10} & \textbf{26.08} & \textbf{5.74} & \textbf{24.09} \\
+		FamNet \cite{ranjan2021ltce} & CVPR'21 & 1 & Visual & 26.05 & 77.01 & 26.76 & 110.95 \\
+		\midrule
+		\multicolumn{8}{l}{\textbf{\textit{Reference-free}}} \\
+		FamNet \cite{ranjan2021ltce} & CVPR'21 & 0 & None & 32.15 & 98.75 & 32.27 & 131.46 \\
+		RepRPN-C \cite{ranjan2022reprpnc} & ACCV'22 & 0 & None & 29.24 & 98.11 & 26.66 & 129.11 \\
+		CounTR \cite{liu2022countR} & BMVC'22 & 0 & None & 18.07 & 71.84 & \textbf{14.71} & 106.87 \\
+		RCC \cite{hobley2022rcc} & arXiv'22 & 0 & None & \underline{17.49} & \underline{58.81} & 17.12 & \underline{104.53} \\
+		LOCA \cite{dukic2023loca} & ICCV'23 & 0 & None & \textbf{17.43} & \textbf{54.96} & \underline{16.22} & \textbf{103.96} \\
+		\midrule
+		\multicolumn{8}{l}{\textbf{\textit{Text-guided}}} \\
+		ZSC \cite{xu2023zsc} & CVPR'23 & 0 & Text & 26.93 & 88.63 & 22.09 & 115.17 \\
+		CLIP-Count \cite{jiang2023clipcount} & MM'23 & 0 & Text & 18.79 & 61.18 & 17.78 & 106.62 \\
+		CounTX \cite{amini2023countx} & BMVC'23 & 0 & Text & 17.10 & 65.61 & 15.88 & 106.29 \\
+		VL-Counter \cite{kang2024vlcounter} & AAAI'24 & 0 & Text & 18.06 & 65.13 & 17.05 & 106.16 \\
+		VA-Count \cite{zhu2024vacount} & ECCV'24 & 0 & Text & 17.87 & 73.22 & 17.88 & 129.31 \\
+		DAVE \cite{pelhan2024dave} & CVPR'24 & 0 & Text & 15.48 & 52.57 & 14.90 & 103.42 \\
+		GroundingREC \cite{dai2024rec} & CVPR'24 & 0 & Text & \underline{10.06} & 58.62 & \underline{10.12} & 107.19 \\
+		CountGD \cite{amini2024countgd} & NeurIPS'24 & 0 & Text & 12.14 & 47.51 & 12.98 & 98.35 \\
+		CAD-GD \cite{wang2025cadrec} & CVPR'25 & 0 & Text & \textbf{9.30} & \underline{40.96} & 10.35 & \underline{86.88} \\
+		\rowcolor{oursbg}
+		D3-REC & Ours & 0 & Text & 10.16 & \textbf{34.78} & \textbf{9.26} & \textbf{77.25} \\
+		\bottomrule
+	\end{tabular}
+	\caption{Comparison with representative methods on FSC-147. Lower is better for MAE and RMSE. Within each subgroup, the best result is in bold and the second best result is underlined. Shaded rows denote our method.}
+	\label{tab:fsc147_results}
+\end{table*}
+
+\begin{table}[t]
+	\centering
+	\small
+	\begin{tabular}{lccc}
+		\toprule
+		Type & Groups & Entries & Pairs \\
+		\midrule
+		Action & 299 & 601 & 305 \\
+		Age & 191 & 438 & 303 \\
+		Color & 122 & 553 & 1125 \\
+		Gender & 201 & 402 & 201 \\
+		Location & 81 & 188 & 133 \\
+		Orientation & 276 & 552 & 276 \\
+		\midrule
+		Total & 1170 & 2734 & 2343 \\
+		\bottomrule
+	\end{tabular}
+	\caption{Statistics of the ATTR subset built from the REC-8K test set.}
+	\label{tab:attr_split}
+\end{table}
+
+
+\subsection{Training-Only Diffusion Prior for DDG}
+SDPR regularizes the class-density path beyond ground-truth density supervision. We aggregate cross-attention over decoder layers and heads of Stable Diffusion v1.5 into a normalized map $A^{\text{SD}} \in \mathbb{R}^{H_{\text{SD}} \times W_{\text{SD}}}$ (typically $64 \times 64$), providing a text-aligned spatial prior.
+
+We encode $A^{\text{SD}}$ and combine it with $F^{\text{shared}}$ through gated refinement, using $3\times3$ spatial transformations and $1\times1$ output projections:
+\begin{align}
+    F^{\text{SD}} &= \text{Conv}_{2}(\text{Conv}_{1}(A^{\text{SD}})) \\
+    R &= \text{Conv}_{\text{refine}}([F^{\text{shared}}, F^{\text{SD}}]) \\
+    g &= \text{Sigmoid}(\text{Conv}_{\text{gate}}([F^{\text{shared}}, F^{\text{SD}}]))
+\end{align}
+where $R$ denotes a refinement residual and $g \in [0, 1]$ controls its contribution. The refined class density is then given by
+\begin{equation}
+    \tilde{D}^{\text{cls}} = D^{\text{cls}} + g \odot R
+\end{equation}
+During training, we encourage the refined class density to align with the diffusion prior by minimizing a KL divergence:
+\begin{equation}
+    \mathcal{L}_{\text{kl}} = \text{KL}\left(\text{log\_softmax}(\tilde{D}^{\text{cls}} / \tau) \,\|\, \text{softmax}(A^{\text{SD}} / \tau)\right)
+\end{equation}
+where $\tau = 0.1$. This alignment regularizes spatial density; the auxiliary diffusion branch is removed at inference.
+
+\paragraph{Training--Inference Separation.}
+SDPR acts as a teacher-like spatial constraint rather than an additional test-time predictor. It encourages the class path to cover text-relevant regions during optimization, but the deployed model uses only its learned DDG features. This separation avoids diffusion sampling and preserves the inference interface and computational profile of the underlying counting model.
+
+\subsection{Training Objective}
+
+Our final objective is
+\begin{equation}
+\begin{aligned}
+\mathcal{L} ={}& \lambda_{\text{loc}}\mathcal{L}_{\text{loc}} + \lambda_{\text{reg}}\mathcal{L}_{\text{reg}} + \lambda_{\text{attr}}\mathcal{L}_{\text{attr}} \\
+&+ \lambda_{\text{adm}}\mathcal{L}_{\text{adm}} + \lambda_{\text{kl}}\mathcal{L}_{\text{kl}} + \lambda_{\text{cc}}\mathcal{L}_{\text{cc}} .
+\end{aligned}
+\end{equation}
+The localization branch follows
+\begin{equation}
+\mathcal{L}_{\text{loc}} = \lambda_{\text{label}}\mathcal{L}_{\text{label}} + \lambda_{\text{point}}\mathcal{L}_{\text{point}} + \lambda_{\text{contrast}}\mathcal{L}_{\text{contrast}} .
+\end{equation}
+Here, $\mathcal{L}_{\text{reg}}$ and $\mathcal{L}_{\text{attr}}$ supervise the class- and attribute-density paths that constitute DDG. The remaining terms support these paths: $\mathcal{L}_{\text{adm}}$ regularizes token-role conditioning, $\mathcal{L}_{\text{kl}}$ supplies training-only diffusion-prior regularization, and $\mathcal{L}_{\text{cc}}$ constrains global count consistency.
+
+\begin{table*}[t]
+	\centering
+	\small
+	\setlength{\tabcolsep}{5pt}
+	\begin{tabular}{lc|ccc|ccc}
+		\toprule
+		No. & Config & \multicolumn{3}{c|}{REC-8K test} & \multicolumn{3}{c}{ATTR} \\
+		\cmidrule(lr){3-5} \cmidrule(lr){6-8}
+		& & MAE$\downarrow$ & RMSE$\downarrow$ & F1$\uparrow$ & MAE$\downarrow$ & AD-MAE$\downarrow$ & APDR$\uparrow$ \\
+		\midrule
+		B1 & --  & 4.85 & 15.36 & 0.66 & 4.82 & 6.50 & 87.92 \\
+		\midrule
+		S1 & D   & 4.81 & 17.15 & 0.70 & 4.78 & 6.15 & 88.55 \\
+		S2 & A   & 4.83 & 15.10 & 0.68 & 4.79 & 6.32 & 88.20 \\
+		\midrule
+		C1 & D+A & 4.52 & 16.45 & \underline{0.73} & 4.45 & 5.80 & 89.45 \\
+		C2 & D+S & 4.79 & 17.09 & 0.72 & 4.71 & 5.93 & 89.16 \\
+		\midrule
+		\rowcolor{oursbg}
+		F1 & D+A+S & \textbf{4.43} & \textbf{16.29} & \textbf{0.74} & \textbf{4.39} & \textbf{5.67} & \textbf{89.88} \\
+		\bottomrule
+	\end{tabular}
+	\caption{Ablation on REC-8K and ATTR. D/A/S denote DDG/ADM/SDPR; APDR is in \%.}
+	\label{tab:attr_results}
+\end{table*}
+
+\begin{table}[t]
+	\centering
+	\small
+	\begin{tabular}{lccc}
+		\toprule
+		Difficulty & Pairs & AD-MAE$\downarrow$ & APDR(\%)$\uparrow$ \\
+		\midrule
+		Easy   & 1198 & 8.22 & 96.08 \\
+		Medium & 623  & 3.64 & 87.96 \\
+		Hard   & 522  & 2.24 & 77.97 \\
+		\bottomrule
+	\end{tabular}
+	\caption{Difficulty-level analysis on the ATTR subset for the full D3-REC model.}
+	\label{tab:attr_difficulty}
+\end{table}
+
+
+\section{Experiments}
+\subsection{Experimental Setup}
+\textbf{REC-8K.}
+REC-8K \cite{dai2024rec} contains 8,011 images and 17,122 expressions; we follow its standard train/val/test protocol.
+
+\textbf{FSC-147.}
+We use FSC-147 \cite{ranjan2021ltce}, comprising 6,135 images from 147 categories, to assess transfer to general class-agnostic counting.
+
+\textbf{ATTR subset.}
+We construct ATTR from the REC-8K test split by grouping expressions with the same image, class, and attribute type, retaining groups with at least two values (Table~\ref{tab:attr_split}). These yield same-image pairs such as \emph{red car} versus \emph{blue car}, categorized by count gap as easy ($|c_a-c_b| \ge 10$), medium ($3 \le |c_a-c_b| < 10$), or hard ($|c_a-c_b| < 3$).
+
+\paragraph{Reproduction Resources.}
+We build on the official GroundingDINO repository\footnote{\url{github.com/IDEA-Research/GroundingDINO}} and follow the official REC-8K\footnote{\url{github.com/sydai/referring-expression-counting}} and FSC-147\footnote{\url{github.com/cvlab-stonybrook/LearningToCountEverything}} repositories for data, splits, and preprocessing. Our released code provides task-specific training and evaluation entry points.
+
+\paragraph{Evaluation Metrics.}
+For REC-8K, we report MAE/RMSE for counting and precision/recall/F1 for localization.
+
+Standard MAE can conceal attribute confusion when conflicting queries receive similar counts. We therefore introduce AD-MAE:
+\begin{equation}
+    \mathrm{AD\mbox{-}MAE} = \frac{1}{N}\sum_{i=1}^{N}\left| \left|\hat{c}^{(i)}_a-\hat{c}^{(i)}_b\right| - \left|c^{(i)}_a-c^{(i)}_b\right| \right|
+\end{equation}
+where $(a,b)$ is the $i$-th same-image attribute pair, and $c$ and $\hat c$ are ground-truth and predicted counts. AD-MAE measures count-gap error. Defining $r^{(i)}=\mathrm{sign}(c^{(i)}_a-c^{(i)}_b)$ and $\hat r^{(i)}=\mathrm{sign}(\hat c^{(i)}_a-\hat c^{(i)}_b)$, the Attribute Pair Discrimination Rate (APDR) is
+\begin{equation}
+    \mathrm{APDR} = \frac{100}{N}\sum_{i=1}^{N}\mathbb{I}\!\left[\hat{r}^{(i)} = r^{(i)}\right],
+\end{equation}
+where $\mathbb{I}[\cdot]$ is the indicator function. Higher APDR indicates better attribute discrimination.
+
+\paragraph{Metric Interpretation.}
+AD-MAE measures whether the magnitude of a query-dependent count change is correct, while APDR measures whether its direction is correct. They therefore capture complementary errors: a model may rank two attributes correctly but substantially misestimate their gap, or predict accurate individual counts while reversing a near-tie pair. Because attainable gap errors depend on the ground-truth difference, we report both aggregate and difficulty-stratified results.
+
+\paragraph{Implementation Details.}
+We use Python 3.12, PyTorch 2.8.0, CUDA 12.8, and official GroundingDINO initialization. AdamW uses learning rate and weight decay $10^{-4}$, StepLR (step 20, factor 0.1), 20 epochs, batch size 1, and no additional augmentation on one 32\,GB RTX 5090.
+
+Loss weights are $\lambda_{\text{loc}}=1.0$, $\lambda_{\text{reg}}=2.0$, $\lambda_{\text{attr}}=0.3$, $\lambda_{\text{adm}}=0.05$, $\lambda_{\text{kl}}=0.1$, and $\lambda_{\text{cc}}=0.5$; within $\mathcal{L}_{\text{loc}}$, $\lambda_{\text{label}}=5.0$, $\lambda_{\text{point}}=1.0$, and $\lambda_{\text{contrast}}=0.06$. The configuration is fixed across REC-8K experiments. For FSC-147, we fine-tune the REC model for 20 epochs at $10^{-5}$. No hyperparameter is selected on test data.
+
+Each result uses one deterministic run with seed 314. Supplementary material provides infrastructure details, the ATTR schema, code manifests, hyperparameters, and statistical protocol.
+
+\texttt{D3-REC} denotes direct full-model output; \texttt{D3-REC}$^\dagger$ uses the predicted density count to set the number of localization queries. \texttt{CAD-GD}$^\dagger$ follows the same protocol.
+
+\subsection{Quantitative Comparison}
+On REC-8K, the direct and calibrated D3-REC variants achieve the best test F1 and MAE, respectively (Table~\ref{tab:main_results}). On FSC-147, visual-exemplar methods remain strongest overall, while D3-REC leads the compared text-guided methods on the test set (Table~\ref{tab:fsc147_results}), demonstrating transfer beyond REC.
+
+\paragraph{Reading the Trade-offs.}
+On the REC-8K test set, direct D3-REC reaches 0.75 F1, while density-calibrated D3-REC$^\dagger$ reduces MAE to 4.43. Its RMSE (16.29) nevertheless remains above CAD-GD$^\dagger$ (14.68), indicating that the average gain does not remove the tail of severe count errors. The FSC-147 results show a related boundary: without visual exemplars, D3-REC improves over the compared text-guided CAD-GD from 10.35/86.88 to 9.26/77.25 MAE/RMSE, yet exemplar-based CountGD remains substantially stronger. Thus, DDG improves language-conditioned transfer and localization, but does not make category text equivalent to image-specific visual references. This distinction also motivates reporting direct and calibrated outputs separately rather than selecting whichever is favorable for each metric.
+
+\subsection{Qualitative Analysis}
+On ATTR, $D^{\text{cls}}$ concentrates on object centers, whereas $D^{\text{attr}}$ emphasizes attribute-specific regions and preserves query-dependent count differences (Figure~\ref{fig:rec8k_goodcases_attr}). Figure~\ref{fig:fsc147_count_scales} shows stable FSC-147 counting from tens to hundreds of objects.
+
+
+
+\subsection{Ablation Study}
+Table~\ref{tab:attr_results} shows that DDG improves localization F1 and attribute-sensitive metrics over unified-density B1; ADM and SDPR add complementary gains. The full model's per-entry absolute error has median 1.75 (IQR $[0.64,3.84]$), and pairwise gap error has median 3.03 (IQR $[1.11,6.70]$). Paired two-sided Wilcoxon tests against C2 confirm both reductions ($p<10^{-4}$). Table~\ref{tab:attr_difficulty} shows that near-tie pairs remain hardest to order; their lower AD-MAE reflects smaller ground-truth gaps.
+
+\paragraph{Component Interaction.}
+The progression in Table~\ref{tab:attr_results} supports a DDG-centered interpretation. DDG alone raises localization F1 from 0.66 to 0.70 and improves both AD-MAE and APDR, indicating that separating spatial and attribute evidence already addresses part of the conflict. ADM alone gives smaller gains, but combining it with DDG reaches 0.73 F1 and 89.45\% APDR, showing that token roles become most useful when routed to specialized paths. SDPR paired with DDG improves attribute-gap metrics despite a higher REC-8K RMSE, suggesting that its spatial prior helps typical discrimination cases but does not eliminate rare large count errors. The full configuration combines the lowest MAE and AD-MAE with the highest F1 and APDR; thus ADM and SDPR are complementary supports rather than independent headline contributions.
+
+\begin{figure}[t]
+	\centering
+	\setlength{\tabcolsep}{2pt}
+	\begin{tabular}{cc}
+		\multicolumn{2}{p{0.96\columnwidth}}{\small ``markers'', GT=3701, Pred=1335, P=0.877, R=0.316, F1=0.465.} \\
+		\includegraphics[width=0.47\columnwidth]{figures/fsc_fig3/case1123_point_map.png} &
+		\includegraphics[width=0.47\columnwidth]{figures/fsc_fig3/case1123_density_map.png} \\
+		\multicolumn{2}{p{0.96\columnwidth}}{\small ``birds'', GT=1092, Pred=1220, P=0.757, R=0.846, F1=0.799.} \\
+		\includegraphics[width=0.47\columnwidth]{figures/fsc_fig3/case949_point_map.png} &
+		\includegraphics[width=0.47\columnwidth]{figures/fsc_fig3/case949_density_map.png} \\
+	\end{tabular}
+	\caption{Failure cases in extreme-density scenes. Left: predicted (\textcolor{red}{$\bigstar$}) and ground-truth (\textcolor{green!60!black}{$\bullet$}) centers; right: predicted density.}
+	\label{fig:limitations_extreme_density}
+\end{figure}
+
+\paragraph{Failure Interpretation.}
+Figure~\ref{fig:limitations_extreme_density} contrasts missed centers for ``markers'' (high precision, low recall) with overlapping responses and over-counting for ``birds.'' Both motivate better query allocation and density calibration at extreme scales.
+
+\section{Limitations}
+
+The primary limitation appears in extreme-density scenes, where many tiny, repeated instances occupy a small image region. Localization query selection and density estimation can both become unstable in this regime, leading to severe under- or over-counting (Figure~\ref{fig:limitations_extreme_density}). The diffusion prior may also be unreliable for fine-grained or relational attributes, while ADM can inherit errors from metadata-derived token roles. Improving these auxiliary signals without stronger annotation remains future work.
+
+\section{Conclusion}
+
+D3-REC centers on DDG to separate class-level localization from attribute-sensitive discrimination, supported by structured token conditioning and a training-only diffusion prior. ATTR and its pairwise metrics further expose attribute confusion. Results on REC-8K and FSC-147 validate decoupled density for counting, localization, discrimination, and transfer.
+
+\bibliography{references}
+
+\end{document}

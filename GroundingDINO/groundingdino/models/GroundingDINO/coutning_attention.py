@@ -1,3 +1,11 @@
+"""Density-aware decoder attention for D3-REC.
+
+Paper mapping: Method / "Decoupled Density Guidance (DDG)".
+Class-density features modulate spatial attention (WHERE), while
+attribute-density features modulate channel attention (WHICH), matching the
+dual density-aware enhancement described in the paper.
+"""
+
 import copy
 from typing import List
 import json

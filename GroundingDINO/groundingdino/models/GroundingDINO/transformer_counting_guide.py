@@ -15,6 +15,12 @@
 # Modified from DETR (https://github.com/facebookresearch/detr)
 # Copyright (c) Facebook, Inc. and its affiliates. All Rights Reserved.
 # ------------------------------------------------------------------------
+# D3-REC mapping: Method / "Decoupled Density Guidance (DDG)".
+# Decoder query selection and enhancement use class density for spatial
+# localization and attribute density for channel-wise discrimination. ADM
+# attribute weights and optional SDPR-refined features enter through the
+# integration points marked DDG/ADM/SDPR below.
+# ------------------------------------------------------------------------
 
 from typing import Optional
 

@@ -1,9 +1,3 @@
-# === Training scripts (not needed for review) ===
-train_rec8k.py
-train_fsc.py
-utils/trainer_rec.py
-utils/trainer_fsc.py
-
 # === Temporary / scratch scripts ===
 tmp_make_attr_collage.py
 *.tmp

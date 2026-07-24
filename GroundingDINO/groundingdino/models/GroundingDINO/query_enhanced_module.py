@@ -1,3 +1,10 @@
+"""Linguistic and density-conditioned query enhancement.
+
+Paper mapping: Method / "Decoupled Density Guidance (DDG)".
+The query paths combine text features with the class-density localization cue
+and attribute-density discrimination cue before decoder prediction.
+"""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

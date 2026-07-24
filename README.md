@@ -21,13 +21,18 @@ This repository contains the inference code and evaluation scripts for our paper
 
 - **SDPR** (Stable Diffusion Prior Refinement): Leverages cross-attention maps from a pretrained Stable Diffusion UNet as auxiliary density priors during training. A gated refinement mechanism combines the diffusion prior with density features, and KL divergence encourages alignment between the refined density and the diffusion attention map. **No additional inference-time overhead** is introduced.
 
-> **Note:** This release provides **inference and evaluation code** for reproducibility. Training scripts are excluded per review policy.
+> **Reproducibility release:** This repository contains preprocessing, training,
+> inference, evaluation, ATTR construction, metric reporting, and statistical
+> analysis code. All required source code and the derived ATTR metadata will be
+> publicly released under research-compatible terms upon publication.
 
 ---
 
 ## Installation
 
-Our code has been tested on Python 3.10 and PyTorch 2.4.0.
+The reported experiments use Ubuntu 22.04, Python 3.12, PyTorch 2.8.0,
+CUDA 12.8, an Intel Xeon Platinum 8470 CPU, 90 GB of system memory, and one
+NVIDIA GeForce RTX 5090 GPU with 32 GB of GPU memory.
 
 1. Install [GroundingDINO](https://github.com/IDEA-Research/GroundingDINO).
 2. Install dependencies:
@@ -73,6 +78,72 @@ python test_fsc.py
 
 ---
 
+## Reproducing the Reported Experiments
+
+Every reported result is produced by one run with random seed `314`. The train
+and test entry points seed Python, NumPy, PyTorch CPU/CUDA, all CUDA devices,
+and deterministic cuDNN/PyTorch execution.
+
+Precompute the training-only Stable Diffusion prior:
+
+```bash
+python precompute_sd_attention.py \
+  --sd_model runwayml/stable-diffusion-v1-5 \
+  --data_root /path/to/rec-8k \
+  --anno_file /path/to/rec-8k/annotations.json \
+  --output_dir /path/to/rec-8k-sd-attn \
+  --timestep 50 --resolution 64
+```
+
+Train D3-REC on REC-8K:
+
+```bash
+python train_rec8k.py \
+  --epochs 20 --batch 1 --seed 314 --lr 1e-4 --weight_decay 1e-4 \
+  --use_ddg --use_adm --use_sdpr --num_attr_slots 4 \
+  --lambda_attr 0.3 --lambda_adm 0.05 --lambda_sd_kl 0.1 \
+  --lambda_count_consistency 0.5 \
+  --sd_attn_dir /path/to/rec-8k-sd-attn
+```
+
+Fine-tune the REC checkpoint on FSC-147:
+
+```bash
+python train_fsc.py \
+  --epochs 20 --batch 4 --seed 314 --lr 1e-5 --weight_decay 1e-4 \
+  --pretrain_model /path/to/d3-rec-rec8k-checkpoint.pth
+```
+
+Construct and evaluate ATTR, then reproduce the distributional summaries and
+paired significance tests:
+
+```bash
+python build_attr_subset.py \
+  --anno_path /path/to/rec-8k/annotations.json \
+  --splits_path /path/to/rec-8k/splits.json \
+  --split test --output_dir exp/attr_eval
+
+python eval_attr_subset.py \
+  --checkpoint /path/to/d3-rec-rec8k-checkpoint.pth \
+  --entries_csv exp/attr_eval/attr_subset_entries.csv \
+  --pairs_csv exp/attr_eval/attr_subset_pairs.csv \
+  --output_dir exp/cvpr/full_model/attr_eval_results \
+  --use_ddg --use_adm --use_sdpr
+
+python report_attr_metrics.py \
+  --results_dir exp/cvpr/full_model/attr_eval_results
+
+python report_statistical_tests.py \
+  --full_dir exp/cvpr/full_model/attr_eval_results \
+  --ablation_dir exp/cvpr/ddg_sdpr/attr_eval_results
+```
+
+The submission supplement `AAAI/reproducibility_appendix/` records the ATTR
+schema, complete code manifest, final hyperparameters, error-distribution
+summaries, and statistical-test protocol.
+
+---
+
 ## Core Modules
 
 Key model implementations are located under `GroundingDINO/groundingdino/models/GroundingDINO/`:
@@ -107,5 +178,3 @@ Evaluation logic and loss functions are in `utils/`:
 - **AD-MAE** (Attribute Discrimination MAE): Accuracy of predicted count gaps between competing attribute queries
 - **APDR** (Attribute Pair Discrimination Rate): Percentage of pairs where the predicted count relation matches ground truth
 - **ACR** (Attribute Confusion Rate): Complementary to APDR (`ACR = 100 - APDR`)
-
-

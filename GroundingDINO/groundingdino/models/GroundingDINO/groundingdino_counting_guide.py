@@ -14,6 +14,15 @@
 # Modified from Deformable DETR (https://github.com/fundamentalvision/Deformable-DETR)
 # Copyright (c) 2020 SenseTime. All Rights Reserved.
 # ------------------------------------------------------------------------
+# D3-REC integration mapping:
+# - ADM forward pass: Method / "Attribute Decomposition Module (ADM)"
+# - dual density outputs and decoder guidance: Method / "Decoupled Density
+#   Guidance (DDG)"
+# - training-only diffusion prior: Method / "SD Prior Density Refinement
+#   (SDPR)"
+# The returned auxiliary tensors are consumed by the losses in
+# ``utils/criterion.py`` following the paper's training objective.
+# ------------------------------------------------------------------------
 import copy
 from typing import List
 import json

@@ -1,0 +1,221 @@
+\documentclass[letterpaper]{article}
+\usepackage[submission]{aaai2027}
+\usepackage[hyphens]{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\urlstyle{rm}
+\frenchspacing
+
+\title{D3-REC: Reproducibility Appendix}
+\author{Anonymous Submission}
+\affiliations{}
+
+\begin{document}
+\maketitle
+
+\section{ATTR Data Appendix}
+
+\subsection{Provenance and Construction}
+
+ATTR is a deterministic evaluation subset derived exclusively from the public
+REC-8K test split; it introduces no new images or annotations. Given the
+official REC-8K \texttt{annotations.json} and \texttt{splits.json}, the released
+\texttt{build\_attr\_subset.py} script performs the following steps:
+\begin{enumerate}
+    \item retain the six attribute types action, age, color, gender, location,
+    and orientation;
+    \item group expressions by image identifier, object class, and attribute
+    type;
+    \item retain groups containing at least two distinct attribute values;
+    \item enumerate all within-group expression pairs; and
+    \item assign easy, medium, or hard difficulty using the ground-truth count
+    gap thresholds in the main paper.
+\end{enumerate}
+The procedure has no random sampling and therefore produces the same subset
+from the same REC-8K release.
+
+\subsection{Released Files and Schema}
+
+The public release contains:
+\begin{itemize}
+    \item \texttt{attr\_subset\_entries.csv}: one row per retained expression,
+    with fields \texttt{image\_id}, \texttt{class}, \texttt{attribute},
+    \texttt{type}, \texttt{caption}, \texttt{gt\_count}, and
+    \texttt{difficulty\_level};
+    \item \texttt{attr\_subset\_pairs.csv}: one row per contrastive pair, with
+    the shared image/class/type, both attributes and captions, both counts,
+    their absolute gap, and difficulty; and
+    \item \texttt{attr\_subset\_stats.json}: aggregate group, entry, pair, and
+    difficulty statistics.
+\end{itemize}
+
+\begin{table}[t]
+    \centering
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        Type & Groups & Entries & Pairs \\
+        \midrule
+        Action      & 299 & 601 & 305 \\
+        Age         & 191 & 438 & 303 \\
+        Color       & 122 & 553 & 1125 \\
+        Gender      & 201 & 402 & 201 \\
+        Location    & 81  & 188 & 133 \\
+        Orientation & 276 & 552 & 276 \\
+        \midrule
+        Total       & 1170 & 2734 & 2343 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Complete ATTR composition.}
+\end{table}
+
+The ATTR metadata, exact construction script, and manifest will be released
+upon publication under terms allowing free research use. REC-8K images remain
+subject to the license and access terms of the original dataset.
+
+\clearpage
+\section{Code Appendix}
+
+The accompanying public repository is the code appendix. It includes all
+preprocessing, training, inference, evaluation, and analysis source code needed
+for the reported experiments. Table~\ref{tab:code-manifest} maps each stage to
+its entry point.
+
+\begin{table*}[t]
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{0.95}
+    \begin{tabular}{p{0.25\linewidth}p{0.30\linewidth}p{0.37\linewidth}}
+        \toprule
+        Stage & Entry point & Output or role \\
+        \midrule
+        SD-prior preprocessing &
+        \texttt{precompute\_sd\_attention.py} &
+        Stable Diffusion v1.5 cross-attention maps used only during training \\
+        ATTR construction &
+        \texttt{build\_attr\_subset.py} &
+        Deterministic entry, pair, and statistics files \\
+        REC-8K training/evaluation &
+        \texttt{train\_rec8k.py}, \texttt{test\_rec.py} &
+        D3-REC checkpoint and REC counting/localization metrics \\
+        FSC-147 transfer &
+        \texttt{train\_fsc.py}, \texttt{test\_fsc.py} &
+        Fine-tuned checkpoint and transfer metrics \\
+        ATTR evaluation &
+        \texttt{eval\_attr\_subset.py}, \texttt{report\_attr\_metrics.py} &
+        AD-MAE, APDR, ACR, and attribute/difficulty breakdowns \\
+        Distribution and significance &
+        \path{report_statistical_tests.py} &
+        Error quartiles and paired Wilcoxon signed-rank tests \\
+        New model components &
+        \path{GroundingDINO/groundingdino/models/GroundingDINO/} &
+        ADM, DDG, SDPR, density heads, decoder attention, and integration \\
+        Training objective &
+        \texttt{utils/criterion.py} &
+        Localization, density, ADM, KL, and count-consistency losses \\
+        \bottomrule
+    \end{tabular}
+    \caption{Preprocessing and experiment-code manifest.}
+    \label{tab:code-manifest}
+\end{table*}
+
+Each new-method source file contains a header mapping its implementation to the
+corresponding ADM, DDG, SDPR, or Training Objective subsection of the paper.
+The repository README gives executable commands and expected input/output
+locations.
+
+\section{Final Experimental Configuration}
+
+\subsection{Randomness and Number of Runs}
+
+All table entries report one run with seed 314. The released train and test
+entry points seed Python, NumPy, PyTorch CPU/CUDA, and all CUDA devices; disable
+cuDNN benchmarking; enable deterministic cuDNN behavior; and request
+deterministic PyTorch algorithms with warnings for operations lacking a
+deterministic implementation.
+
+\subsection{Infrastructure}
+
+Experiments use Ubuntu 22.04, Python 3.12, PyTorch 2.8.0, CUDA 12.8, an Intel
+Xeon Platinum 8470 CPU, 90\,GB of system memory, and one NVIDIA GeForce RTX
+5090 GPU with 32\,GB GPU memory.
+
+\subsection{Training Hyperparameters}
+
+\begin{table}[t]
+    \centering
+    \small
+    \begin{tabular}{lll}
+        \toprule
+        Setting & REC-8K & FSC-147 \\
+        \midrule
+        Initialization & GroundingDINO & REC checkpoint \\
+        Optimizer & AdamW & AdamW \\
+        Epochs & 20 & 20 \\
+        Batch size & 1 & 4 \\
+        Initial learning rate & $10^{-4}$ & $10^{-5}$ \\
+        Weight decay & $10^{-4}$ & $10^{-4}$ \\
+        LR scheduler & StepLR & StepLR \\
+        Step size & 20 & 10 \\
+        LR decay factor & 0.1 & 0.5 \\
+        Data augmentation & none & none \\
+        Density scale & 1000 & 1000 \\
+        Seed & 314 & 314 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Final training and transfer settings.}
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \begin{tabular}{lc@{\qquad}lc}
+        \toprule
+        Coefficient & Value & Coefficient & Value \\
+        \midrule
+        $\lambda_{\mathrm{loc}}$ & 1.0 &
+        $\lambda_{\mathrm{reg}}$ & 2.0 \\
+        $\lambda_{\mathrm{attr}}$ & 0.3 &
+        $\lambda_{\mathrm{adm}}$ & 0.05 \\
+        $\lambda_{\mathrm{kl}}$ & 0.1 &
+        $\lambda_{\mathrm{cc}}$ & 0.5 \\
+        $\lambda_{\mathrm{label}}$ & 5.0 &
+        $\lambda_{\mathrm{point}}$ & 1.0 \\
+        $\lambda_{\mathrm{contrast}}$ & 0.06 &
+        KL temperature $\tau$ & 0.1 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Final loss coefficients.}
+\end{table}
+
+\subsection{Model, Prior, and Evaluation Hyperparameters}
+
+The visual backbone is GroundingDINO with Swin-T and a six-layer
+vision-language encoder. ADM uses four attribute slots. SDPR uses Stable
+Diffusion v1.5 cross-attention, noise timestep 50, $64\times64$ prior maps,
+batch size 1, and FP16 preprocessing. For REC-8K localization, the two
+confidence thresholds are 0.25 and 0.35 and the dense-image trigger is 650.
+For FSC-147, the localization threshold is 0.35. The direct D3-REC model uses
+the decoder output as-is; D3-REC$^\dagger$ selects the number of localization
+queries using the predicted density count, with calibration scale 1.0 and bias
+0.0 unless otherwise stated.
+
+\section{Distributional and Statistical Analysis}
+
+For the full model on all 2734 ATTR entries, absolute count error has first
+quartile 0.64, median 1.75, third quartile 3.84, and 90th percentile 9.00. For
+all 2343 contrastive pairs, absolute count-gap error has first quartile 1.11,
+median 3.03, third quartile 6.70, and 90th percentile 13.16. These summaries
+complement the mean-based MAE and AD-MAE in the main paper.
+
+We compare the full model F1 against the component ablation C2 (DDG+SDPR)
+using two-sided paired Wilcoxon signed-rank tests. Samples are aligned by
+image-expression identifier for absolute count error and by image-expression
+pair for count-gap error. The reductions are significant for entry error
+($W=1{,}436{,}809$, $p=1.08\times10^{-25}$) and pair gap error
+($W=1{,}238{,}616$, $p=4.07\times10^{-5}$). The released
+\texttt{report\_statistical\_tests.py} reproduces the quartiles and tests
+directly from the released per-sample CSV files.
+
+\end{document}

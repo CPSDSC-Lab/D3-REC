@@ -1,3 +1,11 @@
+"""Attribute Decomposition Module (ADM).
+
+Paper mapping: Method / "Attribute Decomposition Module (ADM)".
+The token classifier assigns category, attribute, and context roles; weighted
+category pooling and attribute-slot aggregation implement the representations
+used by the DDG branches and the ADM auxiliary loss.
+"""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

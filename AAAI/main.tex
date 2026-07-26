@@ -414,16 +414,13 @@ The progression in Table~\ref{tab:attr_results} supports a DDG-centered interpre
 	\label{fig:limitations_extreme_density}
 \end{figure}
 
-\paragraph{Failure Interpretation.}
-Figure~\ref{fig:limitations_extreme_density} contrasts missed centers for ``markers'' (high precision, low recall) with overlapping responses and over-counting for ``birds.'' Both motivate better query allocation and density calibration at extreme scales.
-
 \section{Limitations}
 
 The primary limitation appears in extreme-density scenes, where many tiny, repeated instances occupy a small image region. Localization query selection and density estimation can both become unstable in this regime, leading to severe under- or over-counting (Figure~\ref{fig:limitations_extreme_density}). The diffusion prior may also be unreliable for fine-grained or relational attributes, while ADM can inherit errors from metadata-derived token roles. Improving these auxiliary signals without stronger annotation remains future work.
 
 \section{Conclusion}
 
-D3-REC centers on DDG to separate class-level localization from attribute-sensitive discrimination, supported by structured token conditioning and a training-only diffusion prior. ATTR and its pairwise metrics further expose attribute confusion. Results on REC-8K and FSC-147 validate decoupled density for counting, localization, discrimination, and transfer.
+Referring-expression counting requires separating where candidate objects are from which candidates satisfy an attribute-rich query. D3-REC operationalizes this principle through DDG, with ADM and training-only SDPR strengthening language conditioning and spatial supervision. Experiments on REC-8K show gains in counting, localization, and attribute discrimination, while results on FSC-147 support transfer across diverse count scales. ATTR and its pairwise metrics further make query-dependent confusion measurable rather than hiding it behind aggregate counting error. Together, these findings establish decoupled density guidance as a practical design principle for more discriminative language-guided counting.
 
 \bibliography{references}
 

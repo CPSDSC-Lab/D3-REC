@@ -24,3 +24,8 @@ Do not upload `README.md`, `build_check/`, or the all-in-one convenience archive
 
 The images in the submission copy are resolution-optimized without changing their LaTeX display dimensions. The original manuscript assets remain unchanged in `AAAI/`.
 
+  - /E:/Project/D3-REC/AAAI27_submission_package/D3REC_AAAI27_anonymous.pdf → 主论文字段                                                                                                                                           
+  - /E:/Project/D3-REC/AAAI27_submission_package/D3REC_AAAI27_reproducibility_checklist.pdf → Reproducibility Checklist 专用字段                                                                                                   
+  - D3REC_AAAI27_technical_supplement.pdf → Supplementary Document 字段                                                                                                                                                            
+  - D3REC_AAAI27_code_data.zip → Code and Data Supplement 字段        
+

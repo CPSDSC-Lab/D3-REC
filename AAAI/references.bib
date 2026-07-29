@@ -58,6 +58,7 @@ publisher="Springer Nature Switzerland",
 address="Cham",
 pages="38--55",
 abstract="In this paper, we develop an open-set object detector, called Grounding DINO, by marrying Transformer-based detector DINO with grounded pre-training, which can detect arbitrary objects with human inputs such as category names or referring expressions. The key solution of open-set object detection is introducing language to a closed-set detector for open-set concept generalization. To effectively fuse language and vision modalities, we conceptually divide a closed-set detector into three phases and propose a tight fusion solution, which includes a feature enhancer, a language-guided query selection, and a cross-modality decoder for modalities fusion. We first pre-train Grounding DINO on large-scale datasets, including object detection data, grounding data, and caption data, and evaluate the model on both open-set object detection and referring object detection benchmarks. Grounding DINO performs remarkably well on all three settings, including benchmarks on COCO, LVIS, ODinW, and RefCOCO/+/g. Grounding DINO achieves a 52.5 AP on the COCO zero-shot (In this paper, `zero-shot' refers to scenarios where the training split of the test dataset is not utilized in the training process) detection benchmark. It sets a new record on the ODinW zero-shot benchmark with a mean 26.1 AP. We release some checkpoints and inference codes at https://github.com/IDEA-Research/GroundingDINO.",
+doi="10.1007/978-3-031-72970-6_3",
 isbn="978-3-031-72970-6"
 }
 
@@ -123,7 +124,8 @@ booktitle = {Proceedings of the 31st International Conference on Neural Informat
 pages = {6000–6010},
 numpages = {11},
 location = {Long Beach, California, USA},
-series = {NIPS'17}
+series = {NIPS'17},
+url = {https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html}
 }
 
 @inproceedings{hsieh2017carpk,
@@ -153,7 +155,7 @@ series = {NIPS'17}
   title     = {Label-Efficient Semantic Segmentation with Diffusion Models},
   booktitle = {International Conference on Learning Representations, {ICLR} 2022, Virtual Conference, April 25-29, 2022},
   year      = {2022},
-  url       = {https://openreview.net/forum?id=BMvP5I-Rso7}
+  url       = {https://openreview.net/forum?id=SlxSY2UZQT}
 }
 
 @inproceedings{patashnik2023localizing,
@@ -286,6 +288,7 @@ publisher="Springer Nature Switzerland",
 address="Cham",
 pages="71--87",
 abstract="We tackle the task of Class Agnostic Counting, which aims to count objects in a novel object category at test time without any access to labeled training data for that category. All previous class agnostic counting methods cannot work in a fully automated setting, and require computationally expensive test time adaptation. To address these challenges, we propose a visual counter which operates in a fully automated setting and does not require any test time adaptation. Our proposed approach first identifies exemplars from repeating objects in an image, and then counts the repeating objects. We propose a novel region proposal network for identifying the exemplars. After identifying the exemplars, we obtain the corresponding count by using a density estimation based Visual Counter. We evaluate our proposed approach on FSC-147 dataset, and show that it achieves superior performance compared to the existing approaches. Our code and models are available at: https://github.com/Viresh-R/ExemplarFreeCounting.git.",
+doi="10.1007/978-3-031-26316-3_5",
 isbn="978-3-031-26316-3"
 }
 
@@ -337,7 +340,7 @@ series = {AAAI'24/IAAI'24/EAAI'24}
 
 @inproceedings{amini2023countx,
 author    = {Niki Amini-Naieni and Kiana Amini-Naieni and Tengda Han and Andrew Zisserman},
-title     = {Open-world Text-specifed Object Counting},
+title     = {Open-world Text-specified Object Counting},
 booktitle = {34th British Machine Vision Conference 2023, {BMVC} 2023, Aberdeen, UK, November 20-24, 2023},
 publisher = {BMVA},
 year      = {2023},
@@ -393,6 +396,7 @@ publisher="Springer Nature Switzerland",
 address="Cham",
 pages="368--385",
 abstract="Zero-shot object counting (ZOC) aims to enumerate objects in images using only the names of object classes during testing, without the need for manual annotations. However, a critical challenge in current ZOC methods lies in their inability to identify high-quality exemplars effectively. This deficiency hampers scalability across diverse classes and undermines the development of strong visual associations between the identified classes and image content. To this end, we propose the Visual Association-based Zero-shot Object Counting (VA-Count) framework. VA-Count consists of an Exemplar Enhancement Module (EEM) and a Noise Suppression Module (NSM) that synergistically refine the process of class exemplar identification while minimizing the consequences of incorrect object identification. The EEM utilizes advanced vision-language pretaining models to discover potential exemplars, ensuring the framework's adaptability to various classes. Meanwhile, the NSM employs contrastive learning to differentiate between optimal and suboptimal exemplar pairs, reducing the negative effects of erroneous exemplars. VA-Count demonstrates its effectiveness and scalability in zero-shot contexts with superior performance on two object counting datasets.",
+doi="10.1007/978-3-031-72652-1_22",
 isbn="978-3-031-72652-1"
 }
 
@@ -404,7 +408,9 @@ isbn="978-3-031-72652-1"
   pages     = {5306--5315},
   isbn      = {9798400720352},
   publisher = {Association for Computing Machinery},
-  address   = {New York, NY, USA}
+  address   = {New York, NY, USA},
+  url       = {https://doi.org/10.1145/3746027.3755872},
+  doi       = {10.1145/3746027.3755872}
 }
 
 @inproceedings{lempitsky2010count,
@@ -418,7 +424,8 @@ booktitle = {Proceedings of the 24th International Conference on Neural Informat
 pages = {1324–1332},
 numpages = {9},
 location = {Vancouver, British Columbia, Canada},
-series = {NIPS'10}
+series = {NIPS'10},
+url = {https://proceedings.neurips.cc/paper/2010/hash/fe73f687e5bc5280214e0486b273a5f9-Abstract.html}
 }
 
 @inproceedings{onoro2016perspectivefree,
@@ -435,6 +442,7 @@ publisher="Springer International Publishing",
 address="Cham",
 pages="615--629",
 abstract="In this paper we address the problem of counting objects instances in images. Our models are able to precisely estimate the number of vehicles in a traffic congestion, or to count the humans in a very crowded scene. Our first contribution is the proposal of a novel convolutional neural network solution, named Counting CNN (CCNN). Essentially, the CCNN is formulated as a regression model where the network learns how to map the appearance of the image patches to their corresponding object density maps. Our second contribution consists in a scale-aware counting model, the Hydra CNN, able to estimate object densities in different very crowded scenarios where no geometric information of the scene can be provided. Hydra CNN learns a multiscale non-linear regression model which uses a pyramid of image patches extracted at multiple scales to perform the final density prediction. We report an extensive experimental evaluation, using up to three different object counting benchmarks, where we show how our solutions achieve a state-of-the-art performance.",
+doi="10.1007/978-3-319-46478-7_38",
 isbn="978-3-319-46478-7"
 }
 
@@ -453,6 +461,7 @@ publisher="Springer International Publishing",
 address="Cham",
 pages="669--684",
 abstract="Nearly all existing counting methods are designed for a specific object class. Our work, however, aims to create a counting model able to count any class of object. To achieve this goal, we formulate counting as a matching problem, enabling us to exploit the image self-similarity property that naturally exists in object counting problems.",
+doi="10.1007/978-3-030-20893-6_42",
 isbn="978-3-030-20893-6"
 }
 
@@ -485,5 +494,6 @@ publisher="Springer International Publishing",
 address="Cham",
 pages="213--229",
 abstract="We present a new method that views object detection as a direct set prediction problem. Our approach streamlines the detection pipeline, effectively removing the need for many hand-designed components like a non-maximum suppression procedure or anchor generation that explicitly encode our prior knowledge about the task. The main ingredients of the new framework, called DEtection TRansformer or DETR, are a set-based global loss that forces unique predictions via bipartite matching, and a transformer encoder-decoder architecture. Given a fixed small set of learned object queries, DETR reasons about the relations of the objects and the global image context to directly output the final set of predictions in parallel. The new model is conceptually simple and does not require a specialized library, unlike many other modern detectors. DETR demonstrates accuracy and run-time performance on par with the well-established and highly-optimized Faster R-CNN baseline on the challenging COCO object detection dataset. Moreover, DETR can be easily generalized to produce panoptic segmentation in a unified manner. We show that it significantly outperforms competitive baselines. Training code and pretrained models are available at https://github.com/facebookresearch/detr.",
+doi="10.1007/978-3-030-58452-8_13",
 isbn="978-3-030-58452-8"
 }

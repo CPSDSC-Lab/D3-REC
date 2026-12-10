@@ -5,7 +5,8 @@
 [![Weights v1.0.0](https://img.shields.io/badge/Weights-Release%20v1.0.0-green.svg)](https://github.com/CPSDSC-Lab/D3-REC/releases/tag/v1.0.0)
 [![ATTR Subset](https://img.shields.io/badge/Dataset-ATTR%20(2%2C343%20Pairs)-orange.svg)](data/attr/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.8%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Code License: Apache-2.0](https://img.shields.io/badge/Code%20License-Apache--2.0-blue.svg)](LICENSE)
+[![Weights & ATTR: CC BY-NC 4.0](https://img.shields.io/badge/Weights%20%26%20ATTR-CC%20BY--NC%204.0-lightgrey.svg)](LICENSE_WEIGHTS_AND_DATA)
 
 Official PyTorch implementation, deterministic **ATTR** evaluation metadata, interactive demos, and reproducible checkpoints for the AAAI 2027 paper:
 
@@ -309,4 +310,6 @@ If you find this work helpful, please cite our AAAI 2027 paper:
 
 ## License
 
-This project is released under the [MIT License](LICENSE). Third-party datasets (REC-8K, FSC-147) and backbones (GroundingDINO, Stable Diffusion v1.5) remain subject to their respective licenses.
+- **Source Code:** Licensed under the [Apache License, Version 2.0](LICENSE).
+- **Pretrained Weights & ATTR Subset (`data/attr/`):** Licensed under [CC BY-NC 4.0](LICENSE_WEIGHTS_AND_DATA) (**non-commercial research use only**). For commercial licensing inquiries, please contact the corresponding author (`jsang@cqu.edu.cn`).
+- **Third-Party Notices:** Portions of the codebase build upon [GroundingDINO](https://github.com/IDEA-Research/GroundingDINO) (Apache-2.0) and [sydai/referring-expression-counting](https://github.com/sydai/referring-expression-counting) (MIT, Copyright (c) 2024 sydai). Third-party datasets (REC-8K, FSC-147) and backbones (GroundingDINO, Stable Diffusion v1.5) remain subject to their respective licenses.

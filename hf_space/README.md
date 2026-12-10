@@ -8,7 +8,7 @@ sdk_version: "4.44.0"
 python_version: "3.11"
 app_file: app.py
 pinned: false
-license: mit
+license: apache-2.0
 short_description: Decoupled Density Guidance for Referring Expression Counting
 ---
 
@@ -23,3 +23,8 @@ Interactive demo for **D3-REC: Decoupled Density Guidance with Attribute Decompo
 3. *(Optional, recommended for faster downloads)* Upload `d3rec_rec8k_final.pth` to a Hugging Face Model repo (e.g., `CPSDSC-Lab/D3-REC`) and set the Space environment variable:
    - `D3REC_HF_REPO=CPSDSC-Lab/D3-REC`
    - Otherwise, the Space automatically downloads `d3rec_rec8k_final.pth` from GitHub Release `v1.0.0`.
+
+## License
+
+- **Demo & Source Code:** Apache-2.0
+- **Pretrained Weights & ATTR Subset:** CC BY-NC 4.0 (Non-Commercial Research Only)

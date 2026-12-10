@@ -1,5 +1,5 @@
 ---
-license: mit
+license: cc-by-nc-4.0
 tags:
   - referring-expression-counting
   - object-counting
@@ -58,3 +58,8 @@ render_results(res_a, res_b).save("compare.png")
   year      = {2027}
 }
 ```
+
+## License
+
+- **Pretrained Checkpoints & ATTR Evaluation Subset:** [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (Non-Commercial Research Only).
+- **Source Code:** [Apache-2.0](https://github.com/CPSDSC-Lab/D3-REC/blob/main/LICENSE).

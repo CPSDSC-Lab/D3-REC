@@ -22,13 +22,13 @@ def parse_args():
     parser.add_argument(
         "--anno_path",
         type=str,
-        default="/root/autodl-tmp/data/rec-8k/annotations.json",
+        default="./datasets/rec-8k/annotations.json",
         help="Path to annotations.json",
     )
     parser.add_argument(
         "--splits_path",
         type=str,
-        default="/root/autodl-tmp/data/rec-8k/splits.json",
+        default="./datasets/rec-8k/splits.json",
         help="Path to splits.json",
     )
     parser.add_argument(
@@ -46,7 +46,7 @@ def parse_args():
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="exp/attr_eval/",
+        default="./data/attr",
         help="Output directory for CSV and JSON files",
     )
     return parser.parse_args()

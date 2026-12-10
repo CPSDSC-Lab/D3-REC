@@ -49,19 +49,19 @@ def parse_args():
     parser.add_argument("--config", type=str,
                         default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py",
                         help="模型配置文件路径")
-    parser.add_argument("--entries_csv", type=str, required=True,
-                        help="attr_subset_entries.csv 路径")
-    parser.add_argument("--pairs_csv", type=str, required=True,
-                        help="attr_subset_pairs.csv 路径")
-    parser.add_argument("--output_dir", type=str, default="exp/attr_eval/results/",
-                        help="输出目录")
+    parser.add_argument("--entries_csv", type=str, default="./data/attr/attr_subset_entries.csv",
+                        help="Path to attr_subset_entries.csv")
+    parser.add_argument("--pairs_csv", type=str, default="./data/attr/attr_subset_pairs.csv",
+                        help="Path to attr_subset_pairs.csv")
+    parser.add_argument("--output_dir", type=str, default="./outputs/attr_eval",
+                        help="Output directory")
     parser.add_argument("--anno_path", type=str,
-                        default="/root/autodl-tmp/data/rec-8k/annotations.json")
+                        default="./datasets/rec-8k/annotations.json")
     parser.add_argument("--splits_path", type=str,
-                        default="/root/autodl-tmp/data/rec-8k/splits.json")
+                        default="./datasets/rec-8k/splits.json")
     parser.add_argument("--data_path", type=str,
-                        default="/root/autodl-tmp/data/rec-8k/",
-                        help="图像数据目录")
+                        default="./datasets/rec-8k",
+                        help="REC-8K image directory")
     parser.add_argument("--scale", type=float, default=1000.0)
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--eval_impl", type=str, default="density", choices=["density", "dagger_calibrated"],
@@ -166,17 +166,20 @@ def main():
     print(f"Loading model from {args.checkpoint} ...")
     inferred_overrides = infer_config_overrides_from_checkpoint(args.checkpoint)
     resolved_use_ddg = inferred_overrides.get("use_ddg", False) or args.use_ddg or args.use_sdpr
+    resolved_use_adm = inferred_overrides.get("use_adm", False) or args.use_adm
     resolved_use_sdpr = inferred_overrides.get("use_sdpr", False) or args.use_sdpr
     config_overrides = {
         "use_ddg": resolved_use_ddg,
-        "use_adm": args.use_adm,
+        "use_adm": resolved_use_adm,
         "use_sdpr": resolved_use_sdpr,
         "num_attr_slots": args.num_attr_slots,
+        "anno_path": args.anno_path,
     }
     print(
         f"Resolved switches -> inferred(ddg={inferred_overrides.get('use_ddg', False)}, "
+        f"adm={inferred_overrides.get('use_adm', False)}, "
         f"sdpr={inferred_overrides.get('use_sdpr', False)}), "
-        f"final(ddg={resolved_use_ddg}, adm={args.use_adm}, sdpr={resolved_use_sdpr})"
+        f"final(ddg={resolved_use_ddg}, adm={resolved_use_adm}, sdpr={resolved_use_sdpr})"
     )
     print(
         f"Attr eval implementation -> {args.eval_impl}"

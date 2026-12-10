@@ -30,11 +30,12 @@ def infer_config_overrides_from_checkpoint(model_checkpoint_path: str) -> Dict[s
     checkpoint = _torch_load_checkpoint(model_checkpoint_path)
     state_dict = checkpoint["model"] if isinstance(checkpoint, dict) and "model" in checkpoint else checkpoint
     keys = list(state_dict.keys()) if isinstance(state_dict, dict) else []
-    use_ddg = any(k.startswith("transformer.dual_density_regressor.") for k in keys)
-    use_sdpr = any(k.startswith("transformer.dual_density_regressor.sdpr.") for k in keys)
+    use_ddg = any(k.startswith("transformer.dual_density_regressor.") or k.startswith("module.transformer.dual_density_regressor.") for k in keys)
+    use_sdpr = any(k.startswith("transformer.dual_density_regressor.sdpr.") or k.startswith("module.transformer.dual_density_regressor.sdpr.") for k in keys)
+    use_adm = any(k.startswith("adm.") or k.startswith("module.adm.") for k in keys)
     if use_sdpr:
         use_ddg = True
-    return {"use_ddg": use_ddg, "use_sdpr": use_sdpr}
+    return {"use_ddg": use_ddg, "use_adm": use_adm, "use_sdpr": use_sdpr}
 
 
 def load_model(

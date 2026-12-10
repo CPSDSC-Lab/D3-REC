@@ -489,19 +489,19 @@ def main():
     parser.add_argument(
         "--data_root",
         type=str,
-        default="/root/autodl-tmp/data/rec-8k/",
+        default="./datasets/rec-8k",
         help="REC-8K image directory",
     )
     parser.add_argument(
         "--anno_file",
         type=str,
-        default="/root/autodl-tmp/data/rec-8k/annotations.json",
+        default="./datasets/rec-8k/annotations.json",
         help="Annotations JSON file path",
     )
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="/root/autodl-tmp/data/rec-8k-sd-attn/",
+        default="./datasets/rec-8k-sd-attn",
         help="Output directory for attention maps",
     )
     parser.add_argument(

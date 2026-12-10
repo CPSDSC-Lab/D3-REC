@@ -46,15 +46,15 @@ parser.add_argument("--warmup_ignore_localization", action='store_true', help="w
 parser.add_argument("--warmup_epoch", default=1, type=int, help="warm up epoch")
 
 ## model setting 
-parser.add_argument('--config', default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py", type=str, help='pretrain pth')
-parser.add_argument('--pretrain_model', default="/root/autodl-tmp/weights/groundingdino_swint_ogc.pth", type=str, help='pretrain pth')
+parser.add_argument('--config', default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py", type=str, help='model config path')
+parser.add_argument('--pretrain_model', default="./weights/d3rec_rec8k_final.pth", type=str, help='pretrained checkpoint path')
 parser.add_argument('--load_mode', default="train", type=str, help='loading mode')
 parser.add_argument('--prompt_detach', action='store_true', help="if detach the prompt and density feature")
 parser.add_argument('--resume', action='store_true', help='resume training from checkpoint')
 parser.add_argument('--resume_ckpt', default="", type=str, help='checkpoint path for resuming; defaults to <stats_dir>/last_model.pth')
 
 ## saving setting
-parser.add_argument("--stats_dir", default="./exp/fsc147_debug/fsc_147_debug_1", type=str, help='stats directory')
+parser.add_argument("--stats_dir", default="./outputs/fsc147_train", type=str, help='stats directory')
 
 ## test setting 
 parser.add_argument("--pred_num_judge", default=10000, type=int, help='patch threshold')
@@ -81,9 +81,6 @@ torch.backends.cudnn.benchmark = False
 torch.use_deterministic_algorithms(True, warn_only=True)
 
 """ data """
-processor = DataProcessor()
-annotations = processor.annotations
-
 BATCH_SIZE_FSC = args.batch
 train_loader = get_fsc_loader('train', BATCH_SIZE_FSC, args)
 val_loader = get_fsc_loader('val', 1, args)

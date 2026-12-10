@@ -34,8 +34,10 @@ parser.add_argument("--seed", default=314, type=int, help="batch size")
 parser.add_argument("--scale", default=1000, type=int, help="batch size")
 
 ## model setting 
-parser.add_argument('--config', default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py", type=str, help='pretrain pth')
-parser.add_argument('--pretrain_model', default="./exp/cvpr/sdpr_only_fixed/model.pth", type=str, help='pretrain pth')
+parser.add_argument('--config', default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py", type=str, help='model config path')
+parser.add_argument('--pretrain_model', default="./weights/d3rec_rec8k_final.pth", type=str, help='checkpoint path')
+parser.add_argument('--data_root', default=None, type=str, help='REC-8K dataset root (defaults to REC8K_ROOT or ./datasets/rec-8k)')
+parser.add_argument('--density_dir', default=None, type=str, help='REC-8K density map directory (defaults to <data_root>/density_maps)')
 parser.add_argument('--load_mode', default="test", type=str, help='loading mode')
 parser.add_argument('--prompt_detach', action='store_true', help="if detach the prompt and density feature")
 parser.add_argument('--use_ddg', action='store_true', default=False, help='override to enable DDG')
@@ -45,7 +47,7 @@ parser.add_argument('--num_attr_slots', type=int, default=4, help='number of ADM
 parser.add_argument('--sd_attn_dir', type=str, default=None, help='directory of precomputed SD attention maps')
 
 ## saving setting
-parser.add_argument("--stats_dir", default="./exp/cvpr/sdpr_only_fixed/test_results", type=str, help='stats directory')
+parser.add_argument("--stats_dir", default="./outputs/rec8k_eval", type=str, help='stats directory')
 parser.add_argument("--vis_dir", default="localization_test", type=str, help='stats directory')
 parser.add_argument("--vis_density_dir", default="density", type=str, help='stats directory')
 parser.add_argument("--result_txt", default="result.txt", type=str, help='stats directory')
@@ -100,13 +102,13 @@ torch.backends.cudnn.benchmark = False
 torch.use_deterministic_algorithms(True, warn_only=True)
 
 """ data """
-processor = DataProcessor()
+processor = DataProcessor(data_root=args.data_root)
 annotations = processor.annotations
 
 BATCH_SIZE = args.batch
-train_loader = get_loader(processor, 'train', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir)
-val_loader = get_loader(processor, 'val', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir)
-test_loader = get_loader(processor, 'test', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir)
+train_loader = get_loader(processor, 'train', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir, density_dir=args.density_dir)
+val_loader = get_loader(processor, 'val', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir, density_dir=args.density_dir)
+test_loader = get_loader(processor, 'test', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir, density_dir=args.density_dir)
 
 loaders = {'train': train_loader, 'val': val_loader, 'test': test_loader}
 print("Data loaded!")
@@ -116,20 +118,23 @@ print(f"Train: {len(train_loader.dataset)} | Val: {len(val_loader.dataset)} | Te
 """ model"""
 CONFIG_PATH = args.config
 CHECKPOINT_PATH =args.pretrain_model
-print(f"Inference on test set using best model: {CHECKPOINT_PATH}")
+print(f"Inference on {args.eval_split} set using checkpoint: {CHECKPOINT_PATH}")
 inferred_overrides = infer_config_overrides_from_checkpoint(CHECKPOINT_PATH)
 resolved_use_ddg = inferred_overrides.get("use_ddg", False) or args.use_ddg or args.use_sdpr
+resolved_use_adm = inferred_overrides.get("use_adm", False) or args.use_adm
 resolved_use_sdpr = inferred_overrides.get("use_sdpr", False) or args.use_sdpr
 config_overrides = {
     "use_ddg": resolved_use_ddg,
-    "use_adm": args.use_adm,
+    "use_adm": resolved_use_adm,
     "use_sdpr": resolved_use_sdpr,
     "num_attr_slots": args.num_attr_slots,
+    "anno_path": processor.anno_file,
 }
 print(
     f"Resolved switches -> inferred(ddg={inferred_overrides.get('use_ddg', False)}, "
+    f"adm={inferred_overrides.get('use_adm', False)}, "
     f"sdpr={inferred_overrides.get('use_sdpr', False)}), "
-    f"final(ddg={resolved_use_ddg}, adm={args.use_adm}, sdpr={resolved_use_sdpr})"
+    f"final(ddg={resolved_use_ddg}, adm={resolved_use_adm}, sdpr={resolved_use_sdpr})"
 )
 if args.use_sdpr and not inferred_overrides.get("use_sdpr", False):
     print("Warning: checkpoint does not contain SDPR parameters; forcing use_sdpr may cause mismatch.")

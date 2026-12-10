@@ -11,9 +11,8 @@ def _resolve_fsc147_root():
     if env_root:
         candidates.append(env_root)
     candidates.extend([
-        "/root/autodl-tmp/data/fsc147",
-        "/root/autodl-tmp/data/FSC147_384_V2",
         "./datasets/fsc147",
+        "./datasets/FSC147_384_V2",
     ])
 
     for root in candidates:
@@ -26,7 +25,7 @@ def _resolve_fsc147_root():
             return root
     raise FileNotFoundError(
         "FSC147 dataset root not found. Please set FSC147_ROOT or place data under "
-        "/root/autodl-tmp/data/FSC147_384_V2."
+        "./datasets/fsc147 (or ./datasets/FSC147_384_V2)."
     )
 
 

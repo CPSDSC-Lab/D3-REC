@@ -31,7 +31,7 @@ dn_bbox_coef = 1.0
 embed_init_tgt = True
 dn_labelbook_size = 2000
 max_text_len = 256
-text_encoder_type = "/root/autodl-tmp/weights/bert-base-uncased"
+text_encoder_type = "bert-base-uncased"
 use_text_enhancer = True
 use_fusion_layer = True
 use_checkpoint = True
@@ -43,4 +43,4 @@ fusion_droppath = 0.1
 
 
 sub_sentence_present = True
-anno_path = "/root/autodl-tmp/data/rec-8k/annotations.json"
+anno_path = "./datasets/rec-8k/annotations.json"

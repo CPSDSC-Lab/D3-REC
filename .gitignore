@@ -1,16 +1,36 @@
-# === Temporary / scratch scripts ===
+# === Temporary / scratch scripts & internal author notes ===
 tmp_make_attr_collage.py
 *.tmp
 fix_github_auth.ps1
+push_to_github.ps1
+INNOVATIONS.md
+OPENREVIEW_REVIEWS_AND_CAMERA_READY_PLAN.md
 
-# === Experiment outputs ===
-exp/
-tmp/
+# === Non-reproduction / exploratory / ablation analysis scripts ===
+eval_color_subset.py
+report_color_metrics.py
+visualize_color_prompts.py
+analyze_fsc_bad_cases.py
+select_attr_good_cases_det.py
+visualize_attr_compare.py
+report_statistical_tests.py
+utils/carpk.py
+utils/tester_carpk.py
+utils/tester_rec.py
+utils/support_memory.py
 
-# === Non-code directories ===
+# === Paper LaTeX sources & internal packages ===
+AAAI/
+AAAI27_submission_package/
 thesis/
 IEEE/
 docs/
+
+# === Experiment outputs ===
+exp/
+outputs/
+experiments/
+tmp/
 
 # === Compiled Python ===
 __pycache__/
@@ -29,13 +49,16 @@ __pycache__/
 .codebuddy/
 
 # === Model weights & checkpoints ===
+weights/
+release_weights/
 *.pth
 *.pt
 *.ckpt
 *.safetensors
 
-# === Data & Datasets (should never be in repo) ===
-data/
+# === Data & Datasets (keep lightweight deterministic ATTR metadata) ===
+data/*
+!data/attr/
 datasets/
 *.zip
 *.tar
@@ -51,7 +74,7 @@ datasets/
 *.bbl
 *.blg
 
-# === PDFs (paper, except keep LICENSE if needed) ===
+# === PDFs ===
 *.pdf
 !LICENSE
 
@@ -64,12 +87,12 @@ desktop.ini
 .ipynb_checkpoints/
 *.ipynb
 
-# === Visualization outputs (often large) ===
+# === Visualization outputs ===
 *.jpg
 *.jpeg
 *.png
 *.gif
-! GroundingDINO/groundingdino/util/*.png
+!GroundingDINO/groundingdino/util/*.png
 
 # === Other large binaries ===
 *.mp4

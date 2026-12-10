@@ -1,180 +1,284 @@
-# D3-REC
+# D3-REC (AAAI 2027)
 
-This repository contains the inference code and evaluation scripts for our paper:
+Official PyTorch implementation, deterministic **ATTR** evaluation metadata, and reproducible checkpoints for the AAAI 2027 paper:
 
-> **D3-REC: Decoupled Density Guidance with Attribute Decomposition and Diffusion Prior for Referring Expression Counting**
+> **D3-REC: Decoupled Density Guidance with Attribute Decomposition and Diffusion Prior for Referring Expression Counting**  
+> Cheng Qian, Ying Mao, Jiwu Cao, Siqi Lin, Jinhao Zhu, Jun Sang\*  
+> *Proceedings of the AAAI Conference on Artificial Intelligence (AAAI), 2027*
 
 ---
 
 ## Overview
 
-**Referring Expression Counting (REC)** estimates the number of objects described by a natural-language query in an image. Existing contextual attribute density (CAD) methods usually rely on a single density map derived from the CLS token to guide both object localization and attribute filtering, introducing semantic mismatch between *where* objects are and *which* attributes they satisfy.
+**Referring Expression Counting (REC)** estimates the number and locations of objects described by a fine-grained natural-language query (e.g., *"gray car"* vs. *"black car"*). Existing Contextual Attribute Density (CAD) frameworks rely on a single `[CLS]`-derived density map to guide both object-center localization and attribute filtering, causing semantic interference between **WHERE** objects are and **WHICH** attributes they satisfy.
 
-**D3-REC** addresses this through three coordinated improvements:
+**D3-REC** resolves this within a unified end-to-end architecture through three coordinated components:
 
-- **DDG** (Decoupled Density Guidance): Separates density estimation into two complementary paths:
-  - **Class-density path**: focuses on object-center localization (WHERE).
-  - **Attribute-density path**: highlights attribute-relevant regions (WHICH).
-  The two density cues are injected into the decoder differently: class density drives spatial attention, while attribute density drives channel-wise discrimination.
+- **DDG (Decoupled Density Guidance):** Splits density estimation into a **class-density path** ($D^{\text{cls}}$, object-center localization / WHERE) and an **attribute-density path** ($D^{\text{attr}}$, attribute-conditioned cues / WHICH), injecting them via spatial attention and second-stage channel gating respectively.
+- **ADM (Attribute Decomposition Module):** Softly classifies each text token into *category*, *attribute*, and *context* roles, producing a weighted category vector for SCGM and attribute-weighted token embeddings for AttrSCGM.
+- **SDPR (Stable Diffusion Prior Refinement):** Uses cross-attention maps extracted from a frozen Stable Diffusion v1.5 UNet on real images to regularize $D^{\text{cls}}$ via gated fusion and spatial KL alignment during training only, introducing **zero inference-time overhead**.
 
-- **ADM** (Attribute Decomposition Module): Models the linguistic structure of referring expressions by softly assigning text tokens to **category**, **attribute**, and **context** roles via a lightweight token classifier. Category representation is obtained by weighted average pooling, and attribute-aware token weighting emphasizes tokens most relevant to attribute cues.
+---
 
-- **SDPR** (Stable Diffusion Prior Refinement): Leverages cross-attention maps from a pretrained Stable Diffusion UNet as auxiliary density priors during training. A gated refinement mechanism combines the diffusion prior with density features, and KL divergence encourages alignment between the refined density and the diffusion attention map. **No additional inference-time overhead** is introduced.
+## Pretrained Weights & Reproducible Metrics
 
-> **Reproducibility release:** This repository contains preprocessing, training,
-> inference, evaluation, ATTR construction, metric reporting, and statistical
-> analysis code. All required source code and the derived ATTR metadata will be
-> publicly released under research-compatible terms upon publication.
+Download the inference-only checkpoints from [GitHub Releases](https://github.com/CPSDSC-Lab/D3-REC/releases) and place them under `./weights/`:
+
+```text
+weights/
+├── d3rec_rec8k_final.pth     # 785.15 MB (REC-8K & ATTR full model)
+└── d3rec_fsc147_final.pth    # 722.35 MB (FSC-147 transfer model)
+```
+
+| Checkpoint | Task | Size | SHA-256 (first 16 hex) | Verified Metrics |
+|---|---|---:|---|---|
+| `d3rec_rec8k_final.pth` | REC-8K Val (`D3-REC†`) | 785.15 MB | `f05f536df80016fe` | MAE **4.39** / RMSE **14.31** / P **0.77** / R **0.69** / F1 **0.73** |
+| `d3rec_rec8k_final.pth` | REC-8K Test (`D3-REC†`) | 785.15 MB | `f05f536df80016fe` | MAE **4.43** / RMSE **16.29** / P **0.78** / R **0.71** / F1 **0.74** |
+| `d3rec_rec8k_final.pth` | REC-8K Val (`D3-REC`) | 785.15 MB | `f05f536df80016fe` | MAE **5.17** / RMSE **14.84** / P **0.73** / R **0.74** / F1 **0.74** |
+| `d3rec_rec8k_final.pth` | REC-8K Test (`D3-REC`) | 785.15 MB | `f05f536df80016fe` | MAE **5.21** / RMSE **17.01** / P **0.75** / R **0.75** / F1 **0.75** |
+| `d3rec_rec8k_final.pth` | ATTR (2,734 entries / 2,343 pairs) | 785.15 MB | `f05f536df80016fe` | MAE **4.39** / AD-MAE **5.67** / APDR **89.88%** (Easy 96.08% / Med 87.96% / Hard 77.97%) |
+| `d3rec_fsc147_final.pth` | FSC-147 Val | 722.35 MB | `ea77ba587124c2fc` | MAE **10.16** / RMSE **34.78** |
+| `d3rec_fsc147_final.pth` | FSC-147 Test | 722.35 MB | `ea77ba587124c2fc` | MAE **9.26** / RMSE **77.25** |
+
+Full SHA-256 checksums:
+```text
+f05f536df80016fef35b2387e0718535cc378e0c75edfe9e3b93a912ef5fe3c2  d3rec_rec8k_final.pth
+ea77ba587124c2fcbf8008e93cbdb958e7a273642f9864ef007f55216ea652df  d3rec_fsc147_final.pth
+```
 
 ---
 
 ## Installation
 
-The reported experiments use Ubuntu 22.04, Python 3.12, PyTorch 2.8.0,
-CUDA 12.8, an Intel Xeon Platinum 8470 CPU, 90 GB of system memory, and one
-NVIDIA GeForce RTX 5090 GPU with 32 GB of GPU memory.
+Reported experiments use Ubuntu 22.04, Python 3.12, PyTorch 2.8.0, CUDA 12.8, and a single NVIDIA GeForce RTX 5090 (32 GB).
 
-1. Install [GroundingDINO](https://github.com/IDEA-Research/GroundingDINO).
-2. Install dependencies:
+1. Install PyTorch (matching your CUDA version) and [GroundingDINO](https://github.com/IDEA-Research/GroundingDINO) dependencies:
    ```bash
    pip install -r requirements.txt
+   ```
+2. *(Optional, for offline environments)* Set `BERT_MODEL_PATH` to a local `bert-base-uncased` directory; otherwise `transformers` loads `bert-base-uncased` from Hugging Face automatically:
+   ```bash
+   export BERT_MODEL_PATH=/path/to/bert-base-uncased
    ```
 
 ---
 
 ## Data Preparation
 
-We evaluate on **REC-8K** and **FSC-147** datasets. Please follow the official repositories to download and unzip the datasets:
+Download the official datasets from their original repositories:
 
-- [REC-8k](https://github.com/sydai/referring-expression-counting)
-- [FSC147](https://github.com/cvlab-stonybrook/LearningToCountEverything)
+- **REC-8K:** [sydai/referring-expression-counting](https://github.com/sydai/referring-expression-counting)  
+  Generated REC-8K density maps can be downloaded from [Baidu Netdisk (pwd: `8wa3`)](https://pan.baidu.com/s/10PjtyFNUpBuDdBun1SEINw?pwd=8wa3).
+- **FSC-147:** [cvlab-stonybrook/LearningToCountEverything](https://github.com/cvlab-stonybrook/LearningToCountEverything) (uses the official adaptive density maps directly).
 
-**Density maps:** For FSC-147, we use the official density maps directly. For REC8K, we generate density maps using a fixed kernel size. You can download the generated density maps from [this link](https://pan.baidu.com/s/10PjtyFNUpBuDdBun1SEINw?pwd=8wa3).
+Place the datasets under `./datasets/` (or set `REC8K_ROOT` / `REC8K_DENSITY_DIR` / `FSC147_ROOT`):
 
-### ATTR Subset
-
-To evaluate attribute discrimination directly, we construct an **ATTR subset** from the REC-8K test split. Expressions are grouped by image, object class, and attribute type, retaining only groups with at least two attribute values. This yields contrastive pairs such as *red car* vs. *blue car* within the same image. The subset covers six attribute types:
-
-| Type       | Groups | Entries | Pairs |
-|------------|--------|---------|-------|
-| Action     | 299    | 601     | 305   |
-| Age        | 191    | 438     | 303   |
-| Color      | 122    | 553     | 1,125 |
-| Gender     | 201    | 402     | 201   |
-| Location   | 81     | 188     | 133   |
-| Orientation| 276    | 552     | 276   |
-| **Total**  | **1,170** | **2,734** | **2,343** |
-
----
-
-## Inference
-
-Run the following commands to perform inference on REC8K and FSC-147:
-
-```bash
-python test_rec.py
-python test_fsc.py
+```text
+datasets/
+├── rec-8k/
+│   ├── annotations.json
+│   ├── splits.json
+│   ├── density_maps/
+│   └── <REC-8K images>
+└── fsc147/
+    ├── annotation_FSC147_384.json
+    ├── Train_Test_Val_FSC_147.json
+    ├── images_384_VarV2/
+    └── gt_density_map_adaptive_384_VarV2/
 ```
 
----
+### Deterministic ATTR Evaluation Subset
 
-## Reproducing the Reported Experiments
+The deterministic **ATTR** subset derived from the REC-8K test split (1,170 groups, 2,734 entries, 2,343 same-image contrastive pairs across 6 attribute types) is included directly in [`data/attr/`](data/attr/):
 
-Every reported result is produced by one run with random seed `314`. The train
-and test entry points seed Python, NumPy, PyTorch CPU/CUDA, all CUDA devices,
-and deterministic cuDNN/PyTorch execution.
+- `data/attr/attr_subset_entries.csv`
+- `data/attr/attr_subset_pairs.csv`
+- `data/attr/attr_subset_stats.json`
 
-Precompute the training-only Stable Diffusion prior:
+| Type | Groups | Entries | Pairs |
+|---|---:|---:|---:|
+| Action | 299 | 601 | 305 |
+| Age | 191 | 438 | 303 |
+| Color | 122 | 553 | 1,125 |
+| Gender | 201 | 402 | 201 |
+| Location | 81 | 188 | 133 |
+| Orientation | 276 | 552 | 276 |
+| **Total** | **1,170** | **2,734** | **2,343** |
 
-```bash
-python precompute_sd_attention.py \
-  --sd_model runwayml/stable-diffusion-v1-5 \
-  --data_root /path/to/rec-8k \
-  --anno_file /path/to/rec-8k/annotations.json \
-  --output_dir /path/to/rec-8k-sd-attn \
-  --timestep 50 --resolution 64
-```
-
-Train D3-REC on REC-8K:
-
-```bash
-python train_rec8k.py \
-  --epochs 20 --batch 1 --seed 314 --lr 1e-4 --weight_decay 1e-4 \
-  --use_ddg --use_adm --use_sdpr --num_attr_slots 4 \
-  --lambda_attr 0.3 --lambda_adm 0.05 --lambda_sd_kl 0.1 \
-  --lambda_count_consistency 0.5 \
-  --sd_attn_dir /path/to/rec-8k-sd-attn
-```
-
-Fine-tune the REC checkpoint on FSC-147:
-
-```bash
-python train_fsc.py \
-  --epochs 20 --batch 4 --seed 314 --lr 1e-5 --weight_decay 1e-4 \
-  --pretrain_model /path/to/d3-rec-rec8k-checkpoint.pth
-```
-
-Construct and evaluate ATTR, then reproduce the distributional summaries and
-paired significance tests:
-
+You can also regenerate it deterministically from REC-8K:
 ```bash
 python build_attr_subset.py \
-  --anno_path /path/to/rec-8k/annotations.json \
-  --splits_path /path/to/rec-8k/splits.json \
-  --split test --output_dir exp/attr_eval
-
-python eval_attr_subset.py \
-  --checkpoint /path/to/d3-rec-rec8k-checkpoint.pth \
-  --entries_csv exp/attr_eval/attr_subset_entries.csv \
-  --pairs_csv exp/attr_eval/attr_subset_pairs.csv \
-  --output_dir exp/cvpr/full_model/attr_eval_results \
-  --use_ddg --use_adm --use_sdpr
-
-python report_attr_metrics.py \
-  --results_dir exp/cvpr/full_model/attr_eval_results
-
-python report_statistical_tests.py \
-  --full_dir exp/cvpr/full_model/attr_eval_results \
-  --ablation_dir exp/cvpr/ddg_sdpr/attr_eval_results
+  --anno_path ./datasets/rec-8k/annotations.json \
+  --splits_path ./datasets/rec-8k/splits.json \
+  --split test --output_dir ./data/attr
 ```
 
-The submission supplement `AAAI/reproducibility_appendix/` records the ATTR
-schema, complete code manifest, final hyperparameters, error-distribution
-summaries, and statistical-test protocol.
+---
+
+## Evaluation & Exact Reproduction
+
+All entry points fix seed `314` across Python, NumPy, and PyTorch with deterministic cuDNN settings.
+
+### 1. REC-8K Evaluation (`D3-REC†` and `D3-REC`)
+
+Reproduce **Table 1 & Table 4** (`D3-REC†`, Test: `MAE 4.43 / RMSE 16.29 / P 0.78 / R 0.71 / F1 0.74`, Val: `MAE 4.39 / RMSE 14.31 / P 0.77 / R 0.69 / F1 0.73`):
+```bash
+# REC-8K Test (D3-REC†)
+python test_rec.py \
+  --pretrain_model ./weights/d3rec_rec8k_final.pth \
+  --data_root ./datasets/rec-8k \
+  --eval_split test \
+  --eval_impl eval_fn_dagger_calibrated \
+  --dagger_calib_a 1.10 --dagger_calib_b 0.0 \
+  --use_ddg --use_adm --use_sdpr \
+  --stats_dir ./outputs/rec8k_test_dagger
+
+# REC-8K Val (D3-REC†)
+python test_rec.py \
+  --pretrain_model ./weights/d3rec_rec8k_final.pth \
+  --data_root ./datasets/rec-8k \
+  --eval_split val \
+  --eval_impl eval_fn_dagger_calibrated \
+  --dagger_calib_a 1.10 --dagger_calib_b 0.0 \
+  --use_ddg --use_adm --use_sdpr \
+  --stats_dir ./outputs/rec8k_val_dagger
+```
+
+Direct decoder evaluation (`D3-REC`, Val: `MAE 5.17 / RMSE 14.84 / F1 0.74`, Test: `MAE 5.21 / RMSE 17.01 / F1 0.75`):
+```bash
+# REC-8K Val (D3-REC)
+python test_rec.py \
+  --pretrain_model ./weights/d3rec_rec8k_final.pth \
+  --data_root ./datasets/rec-8k \
+  --eval_split val \
+  --eval_impl eval_fn \
+  --use_ddg --use_adm --use_sdpr \
+  --stats_dir ./outputs/rec8k_val_direct
+
+# REC-8K Test (D3-REC)
+python test_rec.py \
+  --pretrain_model ./weights/d3rec_rec8k_final.pth \
+  --data_root ./datasets/rec-8k \
+  --eval_split test \
+  --eval_impl eval_fn \
+  --use_ddg --use_adm --use_sdpr \
+  --stats_dir ./outputs/rec8k_test_direct
+```
+
+### 2. ATTR Evaluation (Tables 4, 5, and 6)
+
+Reproduce **MAE 4.39 / AD-MAE 5.67 / APDR 89.88%** and difficulty-level breakdowns (`Easy 8.22 / 96.08%`, `Medium 3.64 / 87.96%`, `Hard 2.24 / 77.97%`):
+```bash
+python eval_attr_subset.py \
+  --checkpoint ./weights/d3rec_rec8k_final.pth \
+  --entries_csv ./data/attr/attr_subset_entries.csv \
+  --pairs_csv ./data/attr/attr_subset_pairs.csv \
+  --anno_path ./datasets/rec-8k/annotations.json \
+  --splits_path ./datasets/rec-8k/splits.json \
+  --data_path ./datasets/rec-8k \
+  --output_dir ./outputs/attr_eval \
+  --use_ddg --use_adm --use_sdpr
+
+python report_attr_metrics.py --results_dir ./outputs/attr_eval
+```
+
+### 3. FSC-147 Transfer Evaluation (Table 2)
+
+Reproduce **Val: `MAE 10.16 / RMSE 34.78`** and **Test: `MAE 9.26 / RMSE 77.25`** (standalone, does not require REC-8K):
+```bash
+# FSC-147 Val
+python test_fsc.py \
+  --config ./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py \
+  --pretrain_model ./weights/d3rec_fsc147_final.pth \
+  --load_mode val \
+  --eval_impl eval_reproduce \
+  --stats_dir ./outputs/fsc147_val
+
+# FSC-147 Test
+python test_fsc.py \
+  --config ./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py \
+  --pretrain_model ./weights/d3rec_fsc147_final.pth \
+  --load_mode test \
+  --eval_impl eval_reproduce \
+  --stats_dir ./outputs/fsc147_test
+```
+
+---
+
+## Training from Scratch
+
+1. **Precompute training-only Stable Diffusion v1.5 cross-attention priors:**
+   ```bash
+   python precompute_sd_attention.py \
+     --sd_model runwayml/stable-diffusion-v1-5 \
+     --data_root ./datasets/rec-8k \
+     --anno_file ./datasets/rec-8k/annotations.json \
+     --output_dir ./datasets/rec-8k-sd-attn \
+     --timestep 50 --resolution 64
+   ```
+
+2. **Train D3-REC on REC-8K:**  
+   Download the official GroundingDINO Swin-T checkpoint (`groundingdino_swint_ogc.pth`) to `./weights/groundingdino_swint_ogc.pth`, then run:
+   ```bash
+   python train_rec8k.py \
+     --pretrain_model ./weights/groundingdino_swint_ogc.pth \
+     --data_root ./datasets/rec-8k \
+     --epochs 20 --batch 1 --seed 314 --lr 1e-4 --weight_decay 1e-4 \
+     --regression_weight 2.0 \
+     --use_ddg --use_adm --use_sdpr --num_attr_slots 4 \
+     --lambda_attr 0.3 --lambda_adm 0.05 --lambda_sd_kl 0.1 \
+     --lambda_count_consistency 0.5 \
+     --sd_attn_dir ./datasets/rec-8k-sd-attn \
+     --stats_dir ./outputs/rec8k_train
+   ```
+
+3. **Fine-tune on FSC-147:**
+   ```bash
+   python train_fsc.py \
+     --pretrain_model ./weights/d3rec_rec8k_final.pth \
+     --epochs 20 --batch 4 --seed 314 --lr 2e-5 --weight_decay 1e-4 \
+     --regression_weight 1.2 --un_epochs -1 \
+     --stats_dir ./outputs/fsc147_train
+   ```
 
 ---
 
 ## Core Modules
 
-Key model implementations are located under `GroundingDINO/groundingdino/models/GroundingDINO/`:
+Key model implementations live under `GroundingDINO/groundingdino/models/GroundingDINO/`:
 
 | Module | File | Description |
-|--------|------|-------------|
-| ADM | `attribute_decomposition_module.py` | Token-role decomposition (category / attribute / context) with Slot Attention aggregation |
-| DDG | `context_density_module.py` | Decoupled class-density and attribute-density guidance modules |
-| SDPR | `diffusion_density_refinement.py` | Stable Diffusion cross-attention prior refinement with gated fusion |
-| Dual-Head Regressor | `counter.py` | Shared backbone with task-specific class-density and attribute-density heads |
-| Density-Aware Attention | `coutning_attention.py` | Spatial attention from class density and channel attention from attribute density |
-| Query Enhancement | `query_enhanced_module.py` | Dual-path linguistic query enhancement (text + class density + attribute density) |
-| Main Model | `groundingdino_counting_guide.py` | Full D3-REC model integrating ADM into forward pass |
-| Transformer Core | `transformer_counting_guide.py` | Transformer decoder with DDG/ADM/SDPR integration |
+|---|---|---|
+| ADM | `attribute_decomposition_module.py` | Soft token-role decomposition (category / attribute / context) |
+| DDG | `context_density_module.py` | Decoupled class-similarity (`SCGM`) and attribute-similarity (`AttrSCGM`) modules |
+| SDPR | `diffusion_density_refinement.py` | Training-only Stable Diffusion cross-attention prior refinement with gated fusion |
+| Dual-Head Regressor | `counter.py` | Shared density backbone with class-density ($D^{\text{cls}}$) and attribute-density ($D^{\text{attr}}$) heads |
+| Dual Enhancement | `coutning_attention.py` | Spatial attention from class density and second-stage channel gating with attribute density |
+| Query Enhancement | `query_enhanced_module.py` | Dual-path linguistic query enhancement |
+| Main Model | `groundingdino_counting_guide.py` | Full D3-REC model integrating ADM and DDG |
+| Transformer Core | `transformer_counting_guide.py` | Transformer decoder with DDG / ADM / SDPR integration |
 
-Evaluation logic and loss functions are in `utils/`:
-
-- `utils/tester_rec.py` — REC8K evaluation (dynamic threshold, Support Memory, HSV pre-filtering, Hungarian matching)
-- `utils/tester_fsc.py` — FSC-147 evaluation (density-guided fusion & top-k selection)
-- `utils/criterion.py` — Loss functions (`loss_adm`, `loss_attr_density`, `loss_sd_kl`, `loss_count_consistency`)
-- `utils/support_memory.py` — Adaptive threshold prior retrieval at inference time
+Evaluation and training utilities live under `utils/`:
+- `utils/trainer_rec.py` — REC-8K training and evaluation (`eval_fn`, `eval_fn_dagger`, `eval_fn_dagger_calibrated`)
+- `utils/tester_fsc.py` — FSC-147 evaluation (`eval_reproduce`, dense grid splitting & center deduplication)
+- `utils/criterion.py` — Total objective ($\mathcal{L}_{\text{loc}}$, $\mathcal{L}_{\text{reg}}$, $\mathcal{L}_{\text{attr}}$, $\mathcal{L}_{\text{adm}}$, $\mathcal{L}_{\text{kl}}$, $\mathcal{L}_{\text{cc}}$)
+- `utils/attr_metrics.py` — ATTR subset metrics (`AD-MAE`, `APDR`, `ACR`)
 
 ---
 
-## Evaluation Metrics
+## Citation
 
-### Standard REC Metrics
-- **MAE** / **RMSE**: Counting accuracy
-- **Precision** / **Recall** / **F1**: Localization quality
+If you find this work helpful, please cite our AAAI 2027 paper:
 
-### Attribute Discrimination Metrics (ATTR Subset)
-- **AD-MAE** (Attribute Discrimination MAE): Accuracy of predicted count gaps between competing attribute queries
-- **APDR** (Attribute Pair Discrimination Rate): Percentage of pairs where the predicted count relation matches ground truth
-- **ACR** (Attribute Confusion Rate): Complementary to APDR (`ACR = 100 - APDR`)
+```bibtex
+@inproceedings{qian2027d3rec,
+  title     = {D3-REC: Decoupled Density Guidance with Attribute Decomposition and Diffusion Prior for Referring Expression Counting},
+  author    = {Qian, Cheng and Mao, Ying and Cao, Jiwu and Lin, Siqi and Zhu, Jinhao and Sang, Jun},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence (AAAI)},
+  year      = {2027}
+}
+```
+
+## License
+
+This project is released under the [MIT License](LICENSE). Third-party datasets (REC-8K, FSC-147) and backbones (GroundingDINO, Stable Diffusion v1.5) remain subject to their respective licenses.

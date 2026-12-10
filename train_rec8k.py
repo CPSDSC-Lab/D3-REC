@@ -43,13 +43,15 @@ parser.add_argument("--warmup_epoch", default=1, type=int, help="warm up epoch")
 parser.add_argument("--resume", default="", type=str, help="checkpoint path for resume training")
 
 ## model setting 
-parser.add_argument('--config', default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py", type=str, help='pretrain pth')
-parser.add_argument('--pretrain_model', default="/root/autodl-tmp/weights/groundingdino_swint_ogc.pth", type=str, help='pretrain pth')
+parser.add_argument('--config', default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_density_guide.py", type=str, help='model config path')
+parser.add_argument('--pretrain_model', default="./weights/groundingdino_swint_ogc.pth", type=str, help='pretrained checkpoint path')
+parser.add_argument('--data_root', default=None, type=str, help='REC-8K dataset root (defaults to REC8K_ROOT or ./datasets/rec-8k)')
+parser.add_argument('--density_dir', default=None, type=str, help='REC-8K density map directory (defaults to <data_root>/density_maps)')
 parser.add_argument('--load_mode', default="train", type=str, help='loading mode')
 parser.add_argument('--prompt_detach', action='store_true', help="if detach the prompt and density feature")
 
 ## saving setting
-parser.add_argument("--stats_dir", default="./exp/cvpr/rec_8k_debug", type=str, help='stats directory')
+parser.add_argument("--stats_dir", default="./outputs/rec8k_train", type=str, help='stats directory')
 
 ## test setting 
 parser.add_argument("--pred_num_judge", default=650, type=int, help='patch threshold')
@@ -103,13 +105,13 @@ torch.backends.cudnn.benchmark = False
 torch.use_deterministic_algorithms(True, warn_only=True)
 
 """ data """
-processor = DataProcessor()
+processor = DataProcessor(data_root=args.data_root)
 annotations = processor.annotations
 
 BATCH_SIZE = args.batch
-train_loader = get_loader(processor, 'train', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir)
-val_loader = get_loader(processor, 'val', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir)
-test_loader = get_loader(processor, 'test', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir)
+train_loader = get_loader(processor, 'train', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir, density_dir=args.density_dir)
+val_loader = get_loader(processor, 'val', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir, density_dir=args.density_dir)
+test_loader = get_loader(processor, 'test', BATCH_SIZE, sd_attn_dir=args.sd_attn_dir, density_dir=args.density_dir)
 
 loaders = {'train': train_loader, 'val': val_loader, 'test': test_loader}
 print("Data loaded!")
@@ -128,6 +130,7 @@ config_overrides = {
     "use_adm": args.use_adm,
     "use_sdpr": resolved_use_sdpr,
     "num_attr_slots": args.num_attr_slots,
+    "anno_path": processor.anno_file,
 }
 print(
     f"Resolved switches -> inferred(ddg={inferred_overrides.get('use_ddg', False)}, "

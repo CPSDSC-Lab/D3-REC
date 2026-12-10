@@ -28,9 +28,9 @@ def collate_fn(batch):
 
     return padded_images, labels, shapes, img_ids, density_maps[0], sd_attn_maps[0] # tensor (bs,3,h,w), list (), list ((w,h)), list (), sd_attn_maps or None
 
-def get_loader(processor: DataProcessor, split, batch_size, sd_attn_dir=None):
+def get_loader(processor: DataProcessor, split, batch_size, sd_attn_dir=None, density_dir=None):
     
-    split_set = Rec8KDataset(processor, split, sd_attn_dir=sd_attn_dir)
+    split_set = Rec8KDataset(processor, split, sd_attn_dir=sd_attn_dir, density_dir=density_dir)
     
     shuffle = True if split == 'train' else False
     split_loader = DataLoader(split_set, batch_size=batch_size, shuffle=shuffle, collate_fn=collate_fn)
@@ -40,21 +40,24 @@ def get_loader(processor: DataProcessor, split, batch_size, sd_attn_dir=None):
 
 
 class Rec8KDataset(Dataset):
-    def __init__(self, processor: DataProcessor, split, sd_attn_dir=None): 
+    def __init__(self, processor: DataProcessor, split, sd_attn_dir=None, density_dir=None): 
         """
         Args:
-            processor: DataProcessor 实例
-            split: 数据集划分 ('train', 'val', 'test')
-            sd_attn_dir: 预计算的 SD 注意力图目录（可选）
-                        文件名规则: {image_id}_{expr_index}.pt
-                        shape: (1, H, W), dtype: float32, range: [0,1]
+            processor: DataProcessor instance
+            split: dataset split ('train', 'val', 'test')
+            sd_attn_dir: directory of precomputed SD attention maps (optional)
+                         filename pattern: {image_id}_{expr_index}.pt
+                         shape: (1, H, W), dtype: float32, range: [0,1]
+            density_dir: directory of REC-8K density maps (optional; defaults to
+                         REC8K_DENSITY_DIR or <data_root>/density_maps)
         """
         self.processor = processor
         self.split = split
-        self.sd_attn_dir = sd_attn_dir  # SD 注意力图目录
+        self.sd_attn_dir = sd_attn_dir
 
         split_set_tuples = processor.get_img_ids_for_split(split) # list of (img_id, cap)
-        self.density_dir = '/root/autodl-tmp/data/rec-8k/density_maps'
+        env_density = os.environ.get("REC8K_DENSITY_DIR", "").strip()
+        self.density_dir = density_dir or env_density or os.path.join(processor.get_image_path(), "density_maps")
         split_dict = {}
         for img_id, cap in split_set_tuples:
             if img_id in split_dict:

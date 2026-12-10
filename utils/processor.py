@@ -2,17 +2,28 @@ import json
 import os
 import random
 
-DATA_ROOT = '/root/autodl-tmp/data/rec-8k/' 
-class DataProcessor(): 
-    def __init__(self):
-        self.image_path = DATA_ROOT
+DEFAULT_REC8K_ROOT = "./datasets/rec-8k"
 
-        self.anno_file = '/root/autodl-tmp/data/rec-8k/annotations.json'
+
+def resolve_rec8k_root(data_root=None):
+    if data_root:
+        return data_root
+    env_root = os.environ.get("REC8K_ROOT", "").strip()
+    if env_root:
+        return env_root
+    return DEFAULT_REC8K_ROOT
+
+
+class DataProcessor():
+    def __init__(self, data_root=None, anno_file=None, split_file=None):
+        self.image_path = resolve_rec8k_root(data_root)
+
+        self.anno_file = anno_file or os.path.join(self.image_path, "annotations.json")
         self.annotations = self.read_annotations()
-    
-        self.split_file = '/root/autodl-tmp/data/rec-8k/splits.json'
+
+        self.split_file = split_file or os.path.join(self.image_path, "splits.json")
         self.splits = self.read_splits()
-        
+
         print(f"annotation file: {self.anno_file}\nsplit file: {self.split_file}")
         print(f"train: {len(self.splits['train'])}\nval: {len(self.splits['val'])}\ntest: {len(self.splits['test'])}")
         

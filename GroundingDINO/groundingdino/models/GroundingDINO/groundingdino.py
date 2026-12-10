@@ -82,11 +82,22 @@ class GroundingDINO(nn.Module):
                          Conditional DETR can detect in a single image. For COCO, we recommend 100 queries.
             aux_loss: True if auxiliary decoding losses (loss at each decoder layer) are to be used.
         """
-        if anno_path:
-            with open(anno_path, "r") as f:
-                anno= json.load(f)
+        import os
+        self.anno = {}
+        resolved_anno_path = anno_path
+        if not (resolved_anno_path and os.path.exists(resolved_anno_path)):
+            env_anno = os.environ.get("REC8K_ANNO_PATH", "").strip()
+            env_root = os.environ.get("REC8K_ROOT", "").strip()
+            candidates = [
+                env_anno,
+                os.path.join(env_root, "annotations.json") if env_root else "",
+                "./datasets/rec-8k/annotations.json",
+            ]
+            resolved_anno_path = next((p for p in candidates if p and os.path.exists(p)), None)
+        if resolved_anno_path:
+            with open(resolved_anno_path, "r") as f:
+                anno = json.load(f)
                 # keep unique cap
-                self.anno = {}
                 for img, caps in anno.items():
                     for cap, items in caps.items():
                         if cap not in self.anno:
@@ -389,7 +400,7 @@ class GroundingDINO(nn.Module):
 
 
 def split_caption(caption, anno=None):
-    if anno is not None:
+    if anno:
         found = [(cap, items['type'], items['class'], items['attribute']) for cap, items in anno.items() if cap.lower()+'.' == caption.lower()]
         if found:
             cap, typ, cls, att = found[0]
@@ -397,9 +408,7 @@ def split_caption(caption, anno=None):
                 return cls + '.', att + '.', att+ '.'
             else:
                 return caption, "", att+ '.'
-        else:
-            # print("CAPTION NOT FOUND IN ANNO")
-            return caption, "", ""        
+    return caption, "", ""
                             
 
 @MODULE_BUILD_FUNCS.registe_with_name(module_name="groundingdino")

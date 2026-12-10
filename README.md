@@ -3,7 +3,11 @@
 [![AAAI 2027](https://img.shields.io/badge/AAAI-2027-blue.svg)](https://aaai.org/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CPSDSC-Lab/D3-REC/blob/main/notebooks/D3_REC_Colab_Demo.ipynb)
 [![Weights v1.0.0](https://img.shields.io/badge/Weights-Release%20v1.0.0-green.svg)](https://github.com/CPSDSC-Lab/D3-REC/releases/tag/v1.0.0)
+[![ATTR Subset](https://img.shields.io/badge/Dataset-ATTR%20(2%2C343%20Pairs)-orange.svg)](data/attr/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.8%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/CPSDSC-Lab/D3-REC/total.svg)](https://github.com/CPSDSC-Lab/D3-REC/releases)
+[![GitHub stars](https://img.shields.io/github/stars/CPSDSC-Lab/D3-REC?style=social)](https://github.com/CPSDSC-Lab/D3-REC/stargazers)
 
 Official PyTorch implementation, deterministic **ATTR** evaluation metadata, interactive demos, and reproducible checkpoints for the AAAI 2027 paper:
 

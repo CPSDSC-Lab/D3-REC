@@ -6,8 +6,6 @@
 [![ATTR Subset](https://img.shields.io/badge/Dataset-ATTR%20(2%2C343%20Pairs)-orange.svg)](data/attr/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.8%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/CPSDSC-Lab/D3-REC/total.svg)](https://github.com/CPSDSC-Lab/D3-REC/releases)
-[![GitHub stars](https://img.shields.io/github/stars/CPSDSC-Lab/D3-REC?style=social)](https://github.com/CPSDSC-Lab/D3-REC/stargazers)
 
 Official PyTorch implementation, deterministic **ATTR** evaluation metadata, interactive demos, and reproducible checkpoints for the AAAI 2027 paper:
 

@@ -1,6 +1,11 @@
 # D3-REC (AAAI 2027)
 
-Official PyTorch implementation, deterministic **ATTR** evaluation metadata, and reproducible checkpoints for the AAAI 2027 paper:
+[![AAAI 2027](https://img.shields.io/badge/AAAI-2027-blue.svg)](https://aaai.org/)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CPSDSC-Lab/D3-REC/blob/main/notebooks/D3_REC_Colab_Demo.ipynb)
+[![Weights v1.0.0](https://img.shields.io/badge/Weights-Release%20v1.0.0-green.svg)](https://github.com/CPSDSC-Lab/D3-REC/releases/tag/v1.0.0)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Official PyTorch implementation, deterministic **ATTR** evaluation metadata, interactive demos, and reproducible checkpoints for the AAAI 2027 paper:
 
 > **D3-REC: Decoupled Density Guidance with Attribute Decomposition and Diffusion Prior for Referring Expression Counting**  
 > Cheng Qian, Ying Mao, Jiwu Cao, Siqi Lin, Jinhao Zhu, Jun Sang\*  
@@ -45,6 +50,27 @@ Full SHA-256 checksums:
 f05f536df80016fef35b2387e0718535cc378e0c75edfe9e3b93a912ef5fe3c2  d3rec_rec8k_final.pth
 ea77ba587124c2fcbf8008e93cbdb958e7a273642f9864ef007f55216ea652df  d3rec_fsc147_final.pth
 ```
+
+---
+
+## Interactive Demo (CLI / Colab / Hugging Face Spaces)
+
+- **Google Colab (T4 GPU):** Click [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CPSDSC-Lab/D3-REC/blob/main/notebooks/D3_REC_Colab_Demo.ipynb) to run single-query counting or same-image paired attribute contrast directly in the browser.
+- **CLI (single image or paired attribute contrast):**
+  ```bash
+  python demo.py \
+    --image path/to/parking.jpg \
+    --prompt "gray car" \
+    --prompt_b "black car" \
+    --checkpoint ./weights/d3rec_rec8k_final.pth \
+    --out d3rec_compare.png
+  ```
+- **Gradio Web UI / Hugging Face Spaces:**
+  ```bash
+  pip install gradio huggingface_hub
+  python app.py
+  ```
+  Deployment templates for **Hugging Face Spaces** (ZeroGPU & CPU compatible) and **Hugging Face Model Hub** are provided under [`hf_space/`](hf_space/).
 
 ---
 

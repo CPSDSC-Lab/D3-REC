@@ -86,6 +86,7 @@ desktop.ini
 # === Jupyter / IPython ===
 .ipynb_checkpoints/
 *.ipynb
+!notebooks/*.ipynb
 
 # === Visualization outputs ===
 *.jpg

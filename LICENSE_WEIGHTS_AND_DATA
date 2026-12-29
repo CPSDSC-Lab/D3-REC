@@ -1,0 +1,71 @@
+D3-REC Pretrained Weights and ATTR Evaluation Subset License
+============================================================
+
+Copyright (c) 2026 CPSDSC-Lab (Cheng Qian, Ying Mao, Jiwu Cao, Siqi Lin, Jinhao Zhu, Jun Sang)
+
+1. Scope
+--------
+This license applies to the non-code research artifacts released as part of the
+D3-REC (AAAI 2027) project, including:
+
+  - Pretrained model checkpoints released via GitHub Releases (v1.0.0) or
+    Hugging Face Model Hub:
+      * d3rec_rec8k_final.pth
+      * d3rec_fsc147_final.pth
+  - The deterministic ATTR evaluation subset metadata under data/attr/:
+      * data/attr/attr_subset_entries.csv
+      * data/attr/attr_subset_pairs.csv
+      * data/attr/attr_subset_stats.json
+
+(Source code in this repository is separately licensed under the Apache License,
+Version 2.0; see LICENSE.)
+
+2. License Terms: CC BY-NC 4.0 (Non-Commercial Research Only)
+-------------------------------------------------------------
+The pretrained model weights and ATTR evaluation subset listed above are
+licensed under the Creative Commons Attribution-NonCommercial 4.0 International
+License (CC BY-NC 4.0).
+
+  - Human-readable summary: https://creativecommons.org/licenses/by-nc/4.0/
+  - Full legal code:        https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+Under CC BY-NC 4.0, you are free to:
+  - Share: copy and redistribute the material in any medium or format.
+  - Adapt: remix, transform, and build upon the material.
+
+Under the following terms:
+  - Attribution: You must give appropriate credit (citing the AAAI 2027 paper
+    below), provide a link to the license, and indicate if changes were made.
+  - NonCommercial: You may NOT use these pretrained weights, derived weights,
+    or the ATTR subset for commercial purposes. For commercial licensing
+    inquiries, please contact the corresponding author (jsang@cqu.edu.cn).
+  - No additional restrictions: You may not apply legal terms or technological
+    measures that legally restrict others from doing anything the license permits.
+
+3. Required Attribution
+-----------------------
+If you use the D3-REC pretrained weights or ATTR evaluation subset, please cite:
+
+  Cheng Qian, Ying Mao, Jiwu Cao, Siqi Lin, Jinhao Zhu, and Jun Sang.
+  "D3-REC: Decoupled Density Guidance with Attribute Decomposition and
+  Diffusion Prior for Referring Expression Counting."
+  Proceedings of the AAAI Conference on Artificial Intelligence (AAAI), 2027.
+
+4. Third-Party Datasets & Upstream Components
+---------------------------------------------
+Users are solely responsible for complying with the licenses of upstream
+datasets, pretrained backbones, and third-party components, including:
+
+  - GroundingDINO (IDEA-Research): Apache License 2.0
+  - REC-8K / Referring Expression Counting codebase (Copyright (c) 2024 sydai):
+    MIT License; REC-8K images and annotations remain subject to their original
+    dataset terms.
+  - FSC-147 (CVLab Stony Brook): subject to original FSC-147 dataset terms.
+  - Stable Diffusion v1.5 (RunwayML): CreativeML Open RAIL-M License (used only
+    for training-time cross-attention prior extraction).
+
+5. Disclaimer
+-------------
+THE PRETRAINED WEIGHTS AND DATA METADATA ARE PROVIDED "AS IS", WITHOUT WARRANTY
+OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.

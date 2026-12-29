@@ -1,0 +1,14 @@
+addict
+matplotlib
+numpy>=1.26,<2
+opencv-python-headless>=4.9,<4.12
+pandas>=2,<3
+Pillow
+PyYAML
+scipy
+timm>=1.0
+torch>=2.6
+torchvision>=0.21
+tqdm
+transformers==4.57.3
+yapf

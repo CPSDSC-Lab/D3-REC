@@ -1,0 +1,463 @@
+# ------------------------------------------------------------------------
+# Grounding DINO
+# url: https://github.com/IDEA-Research/GroundingDINO
+# Copyright (c) 2023 IDEA. All Rights Reserved.
+# Licensed under the Apache License, Version 2.0 [see LICENSE for details]
+# ------------------------------------------------------------------------
+# Based on Conditional DETR.
+# Copyright (c) 2021 Microsoft. All Rights Reserved.
+# Licensed under the Apache License, Version 2.0 [see LICENSE for details]
+# ------------------------------------------------------------------------
+# Modified from DETR (https://github.com/facebookresearch/detr)
+# Copyright (c) Facebook, Inc. and its affiliates. All Rights Reserved.
+# ------------------------------------------------------------------------
+# Modified from Deformable DETR (https://github.com/fundamentalvision/Deformable-DETR)
+# Copyright (c) 2020 SenseTime. All Rights Reserved.
+# ------------------------------------------------------------------------
+# D3-REC integration mapping:
+# - ADM forward pass: Method / "Attribute Decomposition Module (ADM)"
+# - dual density outputs and decoder guidance: Method / "Decoupled Density
+#   Guidance (DDG)"
+# ------------------------------------------------------------------------
+import copy
+from typing import List
+import json
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from groundingdino.util import get_tokenlizer
+from groundingdino.util.misc import (
+    NestedTensor,
+    inverse_sigmoid,
+    nested_tensor_from_tensor_list,
+)
+
+from ..registry import MODULE_BUILD_FUNCS
+from .backbone import build_backbone
+from .bertwarper import (
+    BertModelWarper,
+    generate_masks_with_special_tokens_and_transfer_map,
+)
+from .transformer_counting_guide import build_transformer
+from .utils import MLP, ContrastiveEmbed
+from .attribute_decomposition_module import AttributeDecompositionModule
+
+# context density aware grounding dino
+# model design:
+"""
+image-> swin-tf-t -> vison_feature   -> categorical counting module -> queries selection
+
+text -> bert      -> context_feature ->
+"""
+
+
+class GroundingDINOCountingGuide(nn.Module):
+    """This is the Cross-Attention Detector module that performs object detection"""
+
+    def __init__(
+        self,
+        backbone,
+        transformer,
+        num_queries,
+        iter_update=False,
+        query_dim=2,
+        num_feature_levels=1,
+        nheads=8,
+        # two stage
+        two_stage_type="no",
+        dec_pred_bbox_embed_share=True,
+        two_stage_class_embed_share=True,
+        two_stage_bbox_embed_share=True,
+        num_patterns=0,
+        text_encoder_type="bert-base-uncased",
+        sub_sentence_present=True,
+        max_text_len=256,
+        anno_path=None,
+    ):
+        """Initializes the model.
+        Parameters:
+            backbone: torch module of the backbone to be used. See backbone.py
+            transformer: torch module of the transformer architecture. See transformer.py
+            num_queries: number of object queries, ie detection slot. This is the maximal number of objects
+                         Conditional DETR can detect in a single image. For COCO, we recommend 100 queries.
+        """
+        import os
+
+        self.anno = {}
+        resolved_anno_path = anno_path
+        if not (resolved_anno_path and os.path.exists(resolved_anno_path)):
+            env_anno = os.environ.get("REC8K_ANNO_PATH", "").strip()
+            env_root = os.environ.get("REC8K_ROOT", "").strip()
+            candidates = [
+                env_anno,
+                os.path.join(env_root, "annotations.json") if env_root else "",
+                "./datasets/rec-8k/annotations.json",
+            ]
+            resolved_anno_path = next((p for p in candidates if p and os.path.exists(p)), None)
+        if resolved_anno_path:
+            with open(resolved_anno_path, "r") as f:
+                anno = json.load(f)
+                # keep unique cap
+                for img, caps in anno.items():
+                    for cap, items in caps.items():
+                        if cap not in self.anno:
+                            # delete points from items dict
+                            items.pop("points", None)
+                            self.anno[cap] = items
+
+        super().__init__()
+        self.num_queries = num_queries
+        self.transformer = transformer
+        self.hidden_dim = hidden_dim = transformer.d_model
+        self.num_feature_levels = num_feature_levels
+        self.nheads = nheads
+        self.max_text_len = 256
+        self.sub_sentence_present = sub_sentence_present
+
+        # setting query dim
+        self.query_dim = query_dim
+        assert query_dim == 4
+
+        self.num_patterns = num_patterns
+
+        # bert
+        self.tokenizer = get_tokenlizer.get_tokenlizer(text_encoder_type)
+        self.bert = get_tokenlizer.get_pretrained_language_model(text_encoder_type)
+        self.bert.pooler.dense.weight.requires_grad_(False)
+        self.bert.pooler.dense.bias.requires_grad_(False)
+        self.bert = BertModelWarper(bert_model=self.bert)
+
+        self.feat_map = nn.Linear(self.bert.config.hidden_size, self.hidden_dim, bias=True)
+        nn.init.constant_(self.feat_map.bias.data, 0)
+        nn.init.xavier_uniform_(self.feat_map.weight.data)
+
+        # special tokens
+        self.specical_tokens = self.tokenizer.convert_tokens_to_ids(["[CLS]", "[SEP]", ".", "?"])
+
+        # prepare input projection layers
+        if num_feature_levels > 1:
+            num_backbone_outs = len(backbone.num_channels)
+            input_proj_list = []
+            for _ in range(num_backbone_outs):
+                in_channels = backbone.num_channels[_]
+                input_proj_list.append(
+                    nn.Sequential(
+                        nn.Conv2d(in_channels, hidden_dim, kernel_size=1),
+                        nn.GroupNorm(32, hidden_dim),
+                    )
+                )
+            for _ in range(num_feature_levels - num_backbone_outs):
+                input_proj_list.append(
+                    nn.Sequential(
+                        nn.Conv2d(in_channels, hidden_dim, kernel_size=3, stride=2, padding=1),
+                        nn.GroupNorm(32, hidden_dim),
+                    )
+                )
+                in_channels = hidden_dim
+            self.input_proj = nn.ModuleList(input_proj_list)
+        else:
+            assert two_stage_type == "no", "two_stage_type should be no if num_feature_levels=1 !!!"
+            self.input_proj = nn.ModuleList(
+                [
+                    nn.Sequential(
+                        nn.Conv2d(backbone.num_channels[-1], hidden_dim, kernel_size=1),
+                        nn.GroupNorm(32, hidden_dim),
+                    )
+                ]
+            )
+
+        self.backbone = backbone
+        self.box_pred_damping = None
+
+        self.iter_update = iter_update
+        assert iter_update, "Why not iter_update?"
+
+        # prepare pred layers
+        self.dec_pred_bbox_embed_share = dec_pred_bbox_embed_share
+        # prepare class & box embed
+        _class_embed = ContrastiveEmbed()
+
+        _bbox_embed = MLP(hidden_dim, hidden_dim, 4, 3)
+        nn.init.constant_(_bbox_embed.layers[-1].weight.data, 0)
+        nn.init.constant_(_bbox_embed.layers[-1].bias.data, 0)
+
+        if dec_pred_bbox_embed_share:
+            box_embed_layerlist = [_bbox_embed for i in range(transformer.num_decoder_layers)]
+        else:
+            box_embed_layerlist = [copy.deepcopy(_bbox_embed) for i in range(transformer.num_decoder_layers)]
+        class_embed_layerlist = [_class_embed for i in range(transformer.num_decoder_layers)]
+        self.bbox_embed = nn.ModuleList(box_embed_layerlist)
+        self.class_embed = nn.ModuleList(class_embed_layerlist)
+        self.transformer.decoder.bbox_embed = self.bbox_embed
+        self.transformer.decoder.class_embed = self.class_embed
+
+        # two stage
+        self.two_stage_type = two_stage_type
+        assert two_stage_type in ["no", "standard"], "unknown param {} of two_stage_type".format(
+            two_stage_type
+        )
+        if two_stage_type != "no":
+            if two_stage_bbox_embed_share:
+                assert dec_pred_bbox_embed_share
+                self.transformer.enc_out_bbox_embed = _bbox_embed
+            else:
+                self.transformer.enc_out_bbox_embed = copy.deepcopy(_bbox_embed)
+
+            if two_stage_class_embed_share:
+                assert dec_pred_bbox_embed_share
+                self.transformer.enc_out_class_embed = _class_embed
+            else:
+                self.transformer.enc_out_class_embed = copy.deepcopy(_class_embed)
+
+            self.refpoint_embed = None
+
+        # Attribute Decomposition Module (ADM)
+        self.adm = AttributeDecompositionModule(
+            d_model=hidden_dim,  # 256
+            num_attr_slots=4,
+            nhead=4,
+        )
+
+        self._reset_parameters()
+
+    def _reset_parameters(self):
+        # init input_proj
+        for proj in self.input_proj:
+            nn.init.xavier_uniform_(proj[0].weight, gain=1)
+            nn.init.constant_(proj[0].bias, 0)
+
+    def init_ref_points(self, use_num_queries):
+        self.refpoint_embed = nn.Embedding(use_num_queries, self.query_dim)
+
+    @torch.no_grad()
+    def forward(self, samples: NestedTensor, captions: List[str]):
+        """The forward expects a NestedTensor, which consists of:
+           - samples.tensor: batched images, of shape [batch_size x 3 x H x W]
+           - samples.mask: a binary mask of shape [batch_size x H x W], containing 1 on padded pixels
+
+        It returns a dict with the following elements:
+           - "pred_logits": the classification logits (including no-object) for all queries.
+                            Shape= [batch_size x num_queries x num_classes]
+           - "pred_boxes": The normalized boxes coordinates for all queries, represented as
+                           (center_x, center_y, width, height). These values are normalized in [0, 1],
+                           relative to the size of each individual image (disregarding possible padding).
+                           See PostProcess for information on how to retrieve the unnormalized bounding box.
+        """
+        # split captions to subject and context
+        subjects, contexts, attributes = [], [], []
+        for caption in captions:
+            subject, context, att = split_caption(caption, self.anno)
+            subjects.append(subject)  # ['blue box.', 'yellow box.', '...', '...']
+            contexts.append(context)  # ['on table.', 'on ground.', '...', '...']
+            attributes.append(att)  # ['blue.','yellow.', '...', '...']
+
+        tokenized_subject = self.tokenizer(subjects, padding="longest", return_tensors="pt").to(
+            samples.device
+        )
+        tokenized_context = self.tokenizer(contexts, padding="longest", return_tensors="pt").to(
+            samples.device
+        )
+
+        tokenized_attribute = self.tokenizer(attributes, padding="longest", return_tensors="pt").to(
+            samples.device
+        )
+
+        # encoder texts
+        tokenized = self.tokenizer(captions, padding="longest", return_tensors="pt").to(samples.device)
+
+        (
+            text_self_attention_masks,
+            position_ids,
+            cate_to_token_mask_list,
+        ) = generate_masks_with_special_tokens_and_transfer_map(
+            tokenized, self.specical_tokens, self.tokenizer
+        )
+
+        if text_self_attention_masks.shape[1] > self.max_text_len:
+            text_self_attention_masks = text_self_attention_masks[:, : self.max_text_len, : self.max_text_len]
+            position_ids = position_ids[:, : self.max_text_len]
+            tokenized["input_ids"] = tokenized["input_ids"][:, : self.max_text_len]
+            tokenized["attention_mask"] = tokenized["attention_mask"][:, : self.max_text_len]
+            tokenized["token_type_ids"] = tokenized["token_type_ids"][:, : self.max_text_len]
+
+        # extract text embeddings
+        if self.sub_sentence_present:
+            tokenized_for_encoder = {k: v for k, v in tokenized.items() if k != "attention_mask"}
+            tokenized_for_encoder["attention_mask"] = text_self_attention_masks
+            tokenized_for_encoder["position_ids"] = position_ids
+        else:
+            # import ipdb; ipdb.set_trace()
+            tokenized_for_encoder = tokenized
+        # last_hidden_state contain the sentence information, pooler_output is a general text feature for input
+        bert_output = self.bert(**tokenized_for_encoder)
+        # feat_map is used for project text feature space with image feature space
+        encoded_text = self.feat_map(bert_output["last_hidden_state"])
+        text_token_mask = tokenized.attention_mask.bool()
+
+        mask = tokenized["attention_mask"].bool()
+        attr_mask = tokenized["attention_mask"].bool()
+
+        text_subject_mask = (
+            tokenized["input_ids"].unsqueeze(2) == tokenized_subject["input_ids"].unsqueeze(1)
+        ).any(dim=2) & mask
+        text_context_mask = (
+            tokenized["input_ids"].unsqueeze(2) == tokenized_context["input_ids"].unsqueeze(1)
+        ).any(dim=2) & mask
+        text_attribute_mask = (
+            tokenized["input_ids"].unsqueeze(2) == tokenized_attribute["input_ids"].unsqueeze(1)
+        ).any(dim=2) & attr_mask
+
+        if encoded_text.shape[1] > self.max_text_len:
+            encoded_text = encoded_text[:, : self.max_text_len, :]
+            text_token_mask = text_token_mask[:, : self.max_text_len]
+
+            text_subject_mask = text_subject_mask[:, : self.max_text_len]
+            text_context_mask = text_context_mask[:, : self.max_text_len]
+            text_attribute_mask = text_attribute_mask[:, : self.max_text_len]
+
+            position_ids = position_ids[:, : self.max_text_len]
+            text_self_attention_masks = text_self_attention_masks[:, : self.max_text_len, : self.max_text_len]
+
+        text_dict = {
+            "encoded_text": encoded_text,
+            "text_token_mask": text_token_mask,
+            "position_ids": position_ids,
+            "text_self_attention_masks": text_self_attention_masks,
+            "text_subject_mask": text_subject_mask,
+            "text_context_mask": text_context_mask,
+            "text_attribute_mask": text_attribute_mask,
+        }
+
+        # ADM 属性分解
+        category_repr, attr_repr, cat_weights, adm_attr_weights, token_logits = self.adm(
+            encoded_text, text_token_mask
+        )
+
+        # 将 ADM 输出存入 text_dict 供后续使用
+        text_dict["category_repr"] = category_repr  # (B, 1, 256)
+        text_dict["attr_repr"] = attr_repr  # (B, K, 256)
+        text_dict["cat_weights"] = cat_weights  # (B, L)
+        text_dict["adm_attr_weights"] = adm_attr_weights  # (B, L)
+        text_dict["token_logits"] = token_logits  # (B, L, 3)
+
+        # encoder images
+        if isinstance(samples, (list, torch.Tensor)):
+            samples = nested_tensor_from_tensor_list(samples)
+        features, poss = self.backbone(samples)
+        srcs = []
+        masks = []
+        for l, feat in enumerate(features):
+            src, mask = feat.decompose()
+            srcs.append(self.input_proj[l](src))
+            masks.append(mask)
+            assert mask is not None
+        if self.num_feature_levels > len(srcs):
+            _len_srcs = len(srcs)
+            for l in range(_len_srcs, self.num_feature_levels):
+                if l == _len_srcs:
+                    src = self.input_proj[l](features[-1].tensors)
+                else:
+                    src = self.input_proj[l](srcs[-1])
+                m = samples.mask
+                mask = F.interpolate(m[None].float(), size=src.shape[-2:]).to(torch.bool)[0]
+                pos_l = self.backbone[1](NestedTensor(src, mask)).to(src.dtype)
+                srcs.append(src)
+                masks.append(mask)
+                poss.append(pos_l)
+
+        input_query_bbox = input_query_label = attn_mask = None
+        (
+            hs,
+            reference,
+            hs_enc,
+            ref_enc,
+            init_box_proposal,
+            img_embs,
+            txt_embs,
+            density,
+            encode_regression_feature,
+            sim_maps,
+            attr_density,
+        ) = self.transformer(
+            srcs,
+            masks,
+            input_query_bbox,
+            poss,
+            input_query_label,
+            attn_mask,
+            text_dict,
+            samples.tensors.shape[-2:],
+        )
+
+        # deformable-detr-like anchor update
+        outputs_coord_list = []
+        for dec_lid, (layer_ref_sig, layer_bbox_embed, layer_hs) in enumerate(
+            zip(reference[:-1], self.bbox_embed, hs)
+        ):
+            layer_delta_unsig = layer_bbox_embed(layer_hs)
+            layer_outputs_unsig = layer_delta_unsig + inverse_sigmoid(layer_ref_sig)
+            layer_outputs_unsig = layer_outputs_unsig.sigmoid()
+            outputs_coord_list.append(layer_outputs_unsig)
+        outputs_coord_list = torch.stack(outputs_coord_list)
+
+        # output
+        outputs_class = torch.stack(
+            [layer_cls_embed(layer_hs, text_dict) for layer_cls_embed, layer_hs in zip(self.class_embed, hs)]
+        )
+
+        return {
+            "pred_logits": outputs_class[-1],
+            "pred_boxes": outputs_coord_list[-1],
+            "density": density,
+            "attr_density": attr_density,
+        }
+
+
+# by using the anno map to get the attribute and its type of the cap.
+# cap means caption which is the full text, the type means what type of the attribute is, and the attribute can be color or anything else, like siting and so on
+def split_caption(caption, anno=None):
+    if anno:
+        found = [
+            (cap, items["type"], items["class"], items["attribute"])
+            for cap, items in anno.items()
+            if cap.lower() + "." == caption.lower()
+        ]
+        if found:
+            cap, typ, cls, att = found[0]
+            if typ == "location":
+                return cls + ".", att + ".", att + "."
+            else:
+                return caption, "", att + "."
+    return caption, "", ""
+
+
+@MODULE_BUILD_FUNCS.registe_with_name(module_name="groundingdinocountingguide")
+def build_groundingdinocountingguide(args):
+
+    backbone = build_backbone(args)
+    transformer = build_transformer(args)
+
+    dec_pred_bbox_embed_share = args.dec_pred_bbox_embed_share
+    sub_sentence_present = args.sub_sentence_present
+
+    model = GroundingDINOCountingGuide(
+        backbone,
+        transformer,
+        num_queries=args.num_queries,
+        iter_update=True,
+        query_dim=4,
+        num_feature_levels=args.num_feature_levels,
+        nheads=args.nheads,
+        dec_pred_bbox_embed_share=dec_pred_bbox_embed_share,
+        two_stage_type=args.two_stage_type,
+        two_stage_bbox_embed_share=args.two_stage_bbox_embed_share,
+        two_stage_class_embed_share=args.two_stage_class_embed_share,
+        num_patterns=args.num_patterns,
+        text_encoder_type=args.text_encoder_type,
+        sub_sentence_present=sub_sentence_present,
+        max_text_len=args.max_text_len,
+        anno_path=args.anno_path,
+    )
+
+    return model

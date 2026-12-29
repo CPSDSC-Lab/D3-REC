@@ -1,0 +1,78 @@
+import json
+import os
+
+DEFAULT_REC8K_ROOT = "./datasets/rec-8k"
+
+
+def resolve_rec8k_root(data_root=None):
+    if data_root:
+        return data_root
+    env_root = os.environ.get("REC8K_ROOT", "").strip()
+    if env_root:
+        return env_root
+    return DEFAULT_REC8K_ROOT
+
+
+class DataProcessor:
+    def __init__(self, data_root=None, anno_file=None, split_file=None):
+        self.image_path = resolve_rec8k_root(data_root)
+
+        self.anno_file = anno_file or os.path.join(self.image_path, "annotations.json")
+        self.annotations = self.read_annotations()
+
+        self.split_file = split_file or os.path.join(self.image_path, "splits.json")
+        self.splits = self.read_splits()
+
+        print(f"annotation file: {self.anno_file}\nsplit file: {self.split_file}")
+
+    def read_annotations(self):
+        annotations = {}
+        with open(self.anno_file) as f:
+            anno = json.load(f)
+            for image_id, captions in anno.items():
+                for caption, items in captions.items():
+                    annotations[(image_id, caption)] = items
+
+        return annotations
+
+    def read_splits(self):
+        with open(self.split_file) as f:
+            splits = json.load(f)
+            splits = {key: [tuple(x) for x in item] for key, item in splits.items()}
+
+        return splits
+
+    def get_image_path(self):
+        return self.image_path
+
+    def get_anno_for_tuple(self, image_id, caption):
+        return self.annotations[(image_id, caption)]
+
+    def get_class_name(self, image_id, caption):
+        class_name = self.annotations[(image_id, caption)]["class"]
+        return class_name
+
+    def get_attr_name(self, image_id, caption):
+        attr_name = self.annotations[(image_id, caption)]["attribute"]
+        return attr_name
+
+    def get_type_name(self, image_id, caption):
+        type_name = self.annotations[(image_id, caption)]["type"]
+        return type_name
+
+    def get_split_type(self, image_id, caption):
+        for split_type in self.splits.keys():
+            if (image_id, caption) in self.splits[split_type]:
+                return split_type
+
+    def get_prompt_for_image(self, image_id_caption: tuple):
+        assert type(image_id_caption) == tuple and len(image_id_caption) == 2, (
+            "input must be a tuple of (image_id, caption)"
+        )
+
+        _, caption = image_id_caption
+
+        return [caption]
+
+    def get_img_ids_for_split(self, split):
+        return self.splits[split]  # list of tuples (image_id, caption)

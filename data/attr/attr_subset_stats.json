@@ -1,0 +1,51 @@
+{
+  "split": "test",
+  "target_types": [
+    "action",
+    "age",
+    "color",
+    "gender",
+    "location",
+    "orientation"
+  ],
+  "per_type": {
+    "action": {
+      "groups": 299,
+      "entries": 601,
+      "pairs": 305
+    },
+    "age": {
+      "groups": 191,
+      "entries": 438,
+      "pairs": 303
+    },
+    "color": {
+      "groups": 122,
+      "entries": 553,
+      "pairs": 1125
+    },
+    "gender": {
+      "groups": 201,
+      "entries": 402,
+      "pairs": 201
+    },
+    "location": {
+      "groups": 81,
+      "entries": 188,
+      "pairs": 133
+    },
+    "orientation": {
+      "groups": 276,
+      "entries": 552,
+      "pairs": 276
+    }
+  },
+  "difficulty_distribution": {
+    "easy": 1198,
+    "medium": 623,
+    "hard": 522
+  },
+  "total_groups": 1170,
+  "total_entries": 2734,
+  "total_pairs": 2343
+}
